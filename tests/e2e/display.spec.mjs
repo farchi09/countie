@@ -42,6 +42,28 @@ test.describe("深色模式：手機設成深色也維持淺色", () => {
   });
 });
 
+test.describe("版面質感", () => {
+  for (const width of [412, 320]) {
+    test(`${width} 寬：「字體大小」按鈕與標題同一行，不會掉到下一行`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await open(page);
+      const h1 = await page.locator("h1").boundingBox();
+      const btn = await page.locator("#settingsBtn").boundingBox();
+      expect(Math.abs((h1.y + h1.height / 2) - (btn.y + btn.height / 2))).toBeLessThan(12);
+      expect(btn.x + btn.width).toBeLessThanOrEqual(width);
+    });
+  }
+  test("按鈕沒有 Android 點擊灰霧，選中的「減少」維持紅色", async ({ page }) => {
+    await open(page);
+    const hl = await page.locator("#settingsBtn").evaluate(el => getComputedStyle(el).webkitTapHighlightColor);
+    expect(hl).toBe("rgba(0, 0, 0, 0)");
+    await page.locator("#plist button").first().tap();
+    await page.locator("#mSub").tap();
+    const bg = await page.locator("#mSub").evaluate(el => getComputedStyle(el).backgroundColor);
+    expect(bg).toBe("rgb(163, 65, 43)");
+  });
+});
+
 test.describe("字體放大", () => {
   test("關閉手機自動放大字", async ({ page }) => {
     await open(page);
