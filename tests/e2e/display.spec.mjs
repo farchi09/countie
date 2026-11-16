@@ -58,7 +58,7 @@ test.describe("字體放大", () => {
       await page.setViewportSize({ width: Math.round(412 / zoom), height: Math.round(915 / zoom) });
       await open(page);
       await page.fill("#who", "王阿姨");
-      await page.locator("#plist button", { hasText: "禪滴綠原酸濾掛式咖啡" }).tap();
+      await page.locator("#plist button", { hasText: "馬鈴薯脆片（芥末口味）" }).tap();
       expect(await noSideScroll(page)).toBeLessThanOrEqual(0);
       const vw = await page.evaluate(() => document.documentElement.clientWidth);
       for (const u of ["箱", "盒", "袋"]) {

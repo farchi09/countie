@@ -24,9 +24,9 @@ const record = async (page, name, qty, mode = "add") => {
 };
 
 test.describe("初始畫面", () => {
-  test("顯示今天日期、44 項商品與空的已盤點區", async ({ page }) => {
+  test("顯示今天日期、37 項商品與空的已盤點區", async ({ page }) => {
     await expect(page.locator("#today")).toHaveText(/^\d{4}\/\d{2}\/\d{2}$/);
-    await expect(page.locator("#plist button")).toHaveCount(44);
+    await expect(page.locator("#plist button")).toHaveCount(37);
     await expect(page.locator("#rows")).toContainText("還沒有資料");
     await expect(page.locator("#enter")).toBeHidden();
   });
@@ -35,6 +35,32 @@ test.describe("初始畫面", () => {
     await pick(page, "淨食番茄");
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
+  });
+});
+
+test.describe("停產商品", () => {
+  test("停產的 7 項不會出現在清單，也搜尋不到", async ({ page }) => {
+    for (const n of ["禪滴綠原酸濾掛式咖啡", "咖啡拿鐵", "西芹蔬果青汁", "西芹粉", "金剛S膠囊", "恆好睡膠囊", "金剛密碼"]) {
+      await expect(page.locator("#plist button", { hasText: n })).toHaveCount(0);
+    }
+    await page.fill("#q", "西芹");
+    await expect(page.locator("#plist button")).toHaveCount(1);
+    await expect(page.locator("#plist button")).toContainText("西芹羽衣");
+    await page.fill("#q", "金剛");
+    await expect(page.locator("#plist button")).toHaveCount(1);
+    await expect(page.locator("#plist button")).toContainText("超級金剛");
+  });
+  test("手機上還有停產商品的舊紀錄：清單與摘要都不顯示，其他紀錄正常", async ({ page }) => {
+    await page.evaluate(() => localStorage.setItem("mei-inventory-v2", JSON.stringify({
+      who: "王阿姨",
+      entries: [{ id: 1, pid: 3, sign: 1, q: { 盒: 5 }, t: 0 }, { id: 2, pid: 20, sign: 1, q: { 箱: 2, 盒: 5 }, t: 0 }],
+    })));
+    await page.reload();
+    await expect(page.locator("#rows .row")).toHaveCount(1);
+    await expect(row(page, "淨食番茄").locator(".row-head")).toContainText("2 箱　5 盒　0 袋");
+    await expect(page.locator("#rows")).not.toContainText("金剛密碼");
+    await page.locator("#done").tap();
+    await expect(page.locator("#summaryImg")).toHaveAttribute("data-sections", "list");
   });
 });
 
@@ -86,7 +112,7 @@ test.describe("選商品與輸入格", () => {
     await pick(page, "藻一杯");
     await page.locator("#change").tap();
     await expect(page.locator("#enter")).toBeHidden();
-    await expect(page.locator("#plist button")).toHaveCount(44);
+    await expect(page.locator("#plist button")).toHaveCount(37);
   });
   test("＋／− 按鈕增減，不會低於 0", async ({ page }) => {
     await pick(page, "藻一杯");
@@ -359,7 +385,7 @@ test.describe("摘要圖", () => {
     const size1 = await img.evaluate(el => ({ w: el.naturalWidth, h: el.naturalHeight }));
     expect(size1.w).toBe(1080);
     await page.locator("#back").tap();
-    for (const name of ["南瓜鬆", "甘露飲", "西芹粉"]) await record(page, name, { 盒: "1" });
+    for (const name of ["南瓜鬆", "甘露飲", "青汁達人"]) await record(page, name, { 盒: "1" });
     await page.locator("#done").tap();
     const h4 = await page.locator("#summaryImg").evaluate(el => el.naturalHeight);
     expect(h4).toBeGreaterThan(size1.h);
@@ -413,7 +439,7 @@ test.describe("清空與暫存", () => {
   test("暫存壞掉時照常開啟", async ({ page }) => {
     await page.evaluate(() => localStorage.setItem("mei-inventory-v2", "{壞掉"));
     await page.reload();
-    await expect(page.locator("#plist button")).toHaveCount(44);
+    await expect(page.locator("#plist button")).toHaveCount(37);
     await expect(page.locator("#rows")).toContainText("還沒有資料");
   });
 });

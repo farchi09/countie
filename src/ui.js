@@ -59,9 +59,9 @@
 
   function choose(pid) {
     cur = pid; sign = 1;
-    $("chosenName").textContent = P[pid].name;
+    $("chosenName").textContent = Core.byId(pid).name;
     $("chosen").hidden = false; $("pickBox").hidden = true; $("plist").hidden = true; $("enter").hidden = false;
-    $("qtys").innerHTML = P[pid].units.map(u => `<div class="qty"><span class="u">${u}<span class="now" data-now="${u}"></span></span>
+    $("qtys").innerHTML = Core.byId(pid).units.map(u => `<div class="qty"><span class="u">${u}<span class="now" data-now="${u}"></span></span>
       <button data-step="-1" data-u="${u}" aria-label="${u}減一">−</button>
       <input type="text" inputmode="numeric" id="q-${u}" data-u="${u}" value="0" aria-label="${u}數量">
       <button data-step="1" data-u="${u}" aria-label="${u}加一">＋</button></div>`).join("");
@@ -75,7 +75,7 @@
   $("change").addEventListener("click", backToPick);
 
   /* ---------- 填數量 ---------- */
-  const raw = () => Object.fromEntries(P[cur].units.map(u => [u, $("q-" + u).value]));
+  const raw = () => Object.fromEntries(Core.byId(cur).units.map(u => [u, $("q-" + u).value]));
   $("mAdd").addEventListener("click", () => { sign = 1; update(); });
   $("mSub").addEventListener("click", () => { sign = -1; update(); });
   $("qtys").addEventListener("click", e => {
@@ -90,7 +90,7 @@
 
   function update() {
     if (cur == null) return;
-    const p = P[cur], has = Core.isCounted(S.entries, cur), t = Core.totals(S.entries, p);
+    const p = Core.byId(cur), has = Core.isCounted(S.entries, cur), t = Core.totals(S.entries, p);
     $("mAdd").className = sign > 0 ? "on-add" : ""; $("mSub").className = sign < 0 ? "on-sub" : "";
     $("mAdd").textContent = (sign > 0 ? "✓ " : "") + "＋ 增加";
     $("mSub").textContent = (sign < 0 ? "✓ " : "") + "－ 減少";
@@ -118,7 +118,7 @@
   }
 
   $("addBtn").addEventListener("click", () => {
-    const res = Core.validate({ who: $("who").value, product: P[cur], raw: raw(), sign, entries: S.entries });
+    const res = Core.validate({ who: $("who").value, product: Core.byId(cur), raw: raw(), sign, entries: S.entries });
     if (!res.ok) { showError(res.error); return; }
     S.entries = Core.addEntry(S.entries, { id: Date.now() + Math.random(), pid: cur, sign, q: res.q, t: Date.now() });
     save(); backToPick(); renderRows();
@@ -131,7 +131,7 @@
     $("cnt").textContent = ids.length ? `（${ids.length} 項）` : "";
     if (!ids.length) { $("rows").innerHTML = '<p class="empty">還沒有資料。從上面選一個商品開始。</p>'; return; }
     $("rows").innerHTML = ids.map(pid => {
-      const p = P[pid];
+      const p = Core.byId(pid);
       const es = S.entries.filter(e => e.pid === pid).map(e => {
         const tm = new Date(e.t), hm = `${tm.getHours()}:${String(tm.getMinutes()).padStart(2, "0")}`;
         return `<div class="entry"><span class="${e.sign < 0 ? "sub" : ""}">${hm}　${e.sign < 0 ? "減少" : "增加"} ${Core.formatEntry(e)}</span>
@@ -157,7 +157,7 @@
       for (const part of txt.split("、")) { const t = line ? line + "、" + part : part; if (x.measureText(t).width > max && line) { out.push(line + "、"); line = part; } else line = t; }
       if (line) out.push(line); return out;
     };
-    const zLines = sum.zero.length ? wrap(sum.zero.map(i => P[i].name).join("、"), W - pad * 2 - 48, `36px ${F}`) : [];
+    const zLines = sum.zero.length ? wrap(sum.zero.map(i => Core.byId(i).name).join("、"), W - pad * 2 - 48, `36px ${F}`) : [];
     let H = pad + 170 + rowH * Math.max(sum.has.length, 1) + 40;
     if (zLines.length) H += 120 + zLines.length * 54;
     c.width = W; c.height = H + pad;
@@ -171,7 +171,7 @@
     y += 40; x.fillStyle = "#15242a"; x.fillRect(pad, y, W - pad * 2, 3);
     if (!sum.has.length) { x.fillStyle = "#52646b"; x.font = `40px ${F}`; x.fillText("沒有庫存大於 0 的商品", pad, y + rowH - 30); y += rowH; }
     sum.has.forEach((pid, i) => {
-      const p = P[pid], t = Core.totals(S.entries, p);
+      const p = Core.byId(pid), t = Core.totals(S.entries, p);
       if (i % 2) { x.fillStyle = "#eef4f3"; x.fillRect(pad, y + 3, W - pad * 2, rowH); }
       const by = y + rowH / 2 + 18;
       x.fillStyle = "#15242a"; x.font = `44px ${F}`;

@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 const openSettings = page => page.locator("#settingsBtn").tap();
 const FONT_ID = { 小: "s", 標準: "m", 大: "l", 特大: "xl" };
 const choose = (page, label) => page.locator(`#sizes button[data-font="${FONT_ID[label]}"]`).tap();
-const zoom = page => page.evaluate(() => parseFloat(getComputedStyle(document.body).zoom));
+const zoom = page => page.evaluate(() => parseFloat(getComputedStyle(document.querySelector("main")).zoom));
 const noSideScroll = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const titleHeight = page => page.locator("h1").evaluate(el => el.getBoundingClientRect().height);
 
@@ -84,8 +84,22 @@ test.describe("字體大小設定", () => {
         await page.locator("#settingsDone").tap();
         expect(await noSideScroll(page)).toBeLessThanOrEqual(0);
         await page.fill("#who", "王阿姨");
-        await page.locator("#plist button", { hasText: "禪滴綠原酸濾掛式咖啡" }).tap();
+        await page.locator("#plist button", { hasText: "馬鈴薯脆片（芥末口味）" }).tap();
         expect(await noSideScroll(page)).toBeLessThanOrEqual(0);
+        // 底部「完成」按鈕完整留在畫面內
+        const bar = await page.evaluate(() => { const r = document.querySelector("#done").getBoundingClientRect(); return { r: r.right, b: r.bottom, w: innerWidth, h: innerHeight }; });
+        expect(bar.r).toBeLessThanOrEqual(bar.w + 1);
+        expect(bar.b).toBeLessThanOrEqual(bar.h + 1);
+        // 「換商品」「增加」「減少」「完成」都不會被拆成好幾行，也沒有被截斷
+        for (const sel of ["#change", "#mAdd", "#mSub", "#done"]) {
+          const lines = await page.locator(sel).evaluate(el => {
+            const range = document.createRange(); range.selectNodeContents(el);
+            return new Set([...range.getClientRects()].map(r => Math.round(r.top))).size;
+          });
+          expect(lines, sel).toBe(1);
+          const cut = await page.locator(sel).evaluate(el => el.scrollWidth > el.clientWidth + 1);
+          expect(cut, sel).toBe(false);
+        }
         const vw = await page.evaluate(() => window.innerWidth);
         for (const u of ["箱", "盒", "袋"]) {
           const box = await page.locator(`button[data-step="1"][data-u="${u}"]`).boundingBox();
@@ -94,7 +108,7 @@ test.describe("字體大小設定", () => {
         await page.locator('button[data-step="1"][data-u="袋"]').tap();
         await page.locator("#addBtn").tap();
         await expect(page.locator("#rows")).toContainText("0 箱　0 盒　1 袋");
-        await page.locator("#plist button", { hasText: "禪滴綠原酸濾掛式咖啡" }).tap();
+        await page.locator("#plist button", { hasText: "馬鈴薯脆片（芥末口味）" }).tap();
         await page.locator("#mSub").tap();
         await page.fill("#q-袋", "1");
         await page.locator("#addBtn").tap();
