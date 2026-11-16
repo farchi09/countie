@@ -14,6 +14,7 @@
   --bg:#eef2f1; --card:#ffffff; --ink:#15242a; --muted:#52646b; --line:#cfd9d8;
   --accent:#0d6b6e; --accent-ink:#ffffff; --accent-soft:#d9eeee;
   --minus:#a3412b; --minus-soft:#f6e3dd; --warn-soft:#fbefc9; --warn-ink:#6b4c00;
+  --shadow:21,36,42;
   --font:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
   /* 固定淺色：不跟手機的深色／夜間模式變黑底 */
   color-scheme:only light;
@@ -21,10 +22,15 @@
   -webkit-text-size-adjust:100%;text-size-adjust:100%;
 }
 *{box-sizing:border-box}
+button{-webkit-tap-highlight-color:transparent;transition:transform .08s}
+button:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){button{transition:none}button:active{transform:none}}
+html{scroll-padding-bottom:calc(110px * var(--zoom,1) + env(safe-area-inset-bottom,0px));scroll-padding-top:12px}
 [hidden]{display:none!important}
 body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:20px;line-height:1.5;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 120px}
-body{zoom:var(--zoom,1)}
+main{zoom:var(--zoom,1)}
+.bar .primary{zoom:var(--zoom,1)}
 main{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:16px;container:app/inline-size}
 .gear{min-height:48px;font-size:18px;padding:6px 14px;display:flex;align-items:center;gap:6px}
 .gear[aria-expanded="true"]{background:var(--accent-soft);border-color:var(--accent)}
@@ -34,27 +40,29 @@ main{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:16px;c
 .sizes button small{font-size:16px;color:var(--muted);white-space:nowrap}
 .sizes button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .sizes button[aria-pressed="true"] small{color:var(--accent-ink)}
-h1{font-size:30px;margin:0;font-weight:700}
+h1{font-size:30px;margin:0;font-weight:700;display:flex;align-items:center;gap:10px;letter-spacing:.02em}
+h1::before{content:"";width:14px;height:30px;border-radius:4px;background:var(--accent);flex:none}
 h2{font-size:22px;margin:0;font-weight:700}
-.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.top .date{margin-right:auto}
-.date{color:var(--muted);font-variant-numeric:tabular-nums}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px}
+.top .date{grid-row:2;justify-self:start}
+.top .gear{grid-row:1;grid-column:2}
+.date{color:var(--muted);font-variant-numeric:tabular-nums;font-size:18px;background:var(--card);border-radius:999px;padding:4px 14px;box-shadow:0 0 0 1px var(--line)}
+.card{background:var(--card);border:1px solid transparent;border-radius:20px;box-shadow:0 1px 2px rgba(var(--shadow),.06),0 10px 28px -14px rgba(var(--shadow),.28);padding:18px;display:flex;flex-direction:column;gap:14px}
 label{font-weight:500}
 input[type=text],input[type=search]{width:100%;font:inherit;font-size:22px;padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
 input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 button{font:inherit;cursor:pointer;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:12px 16px;min-height:56px}
-.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700;font-size:24px;width:100%}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700;font-size:24px;width:100%;box-shadow:inset 0 -4px 0 rgba(0,0,0,.18);letter-spacing:.04em}
 .list{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:12px}
 .search{display:flex;gap:8px}.search input{flex:1;min-width:0}.search button{white-space:nowrap;background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
 .list button{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left;min-height:60px;font-size:22px}
 .list button:last-child{border-bottom:0}
 .tag{font-size:16px;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:2px 10px;white-space:nowrap}
-.chosen{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--accent-soft);border-radius:12px;padding:12px 14px}
-.chosen b{font-size:26px}
-.chosen button{min-height:48px;font-size:18px}
+.chosen{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 12px;background:var(--accent-soft);border-radius:12px;padding:12px 14px}
+.chosen b{font-size:26px;min-width:0;overflow-wrap:anywhere}
+.chosen button{min-height:48px;font-size:18px;white-space:nowrap;flex:none}
 .mode{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.mode button{font-size:22px;font-weight:700}
+.mode button{font-size:22px;font-weight:700;white-space:nowrap;padding-inline:8px}
 .mode .on-add{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .mode .on-sub{background:var(--minus);border-color:var(--minus);color:var(--card)}
 .mode button:not(.on-add):not(.on-sub){color:var(--muted);background:var(--bg)}
@@ -72,7 +80,8 @@ button{font:inherit;cursor:pointer;border-radius:12px;border:2px solid var(--lin
 .rows{display:flex;flex-direction:column}
 .row{border-top:1px solid var(--line);padding:12px 0;display:flex;flex-direction:column;gap:6px}
 .row:first-child{border-top:0}
-.row-head{display:flex;justify-content:space-between;gap:12px;font-size:22px}
+.row-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;font-size:22px}
+.row-head span{min-width:0;overflow-wrap:anywhere}
 .row-head b{font-variant-numeric:tabular-nums;white-space:nowrap}
 .entry{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:17px;color:var(--muted)}
 .entry .sub{color:var(--minus)}
@@ -80,13 +89,14 @@ button{font:inherit;cursor:pointer;border-radius:12px;border:2px solid var(--lin
 .entry button.sure{background:var(--minus);border-color:var(--minus);color:var(--card)}
 .empty{color:var(--muted);margin:0}
 #reset.sure{border-color:var(--minus);color:var(--minus)}
-.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -10px 24px -16px rgba(var(--shadow),.35);
   padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
-.bar .primary{max-width:560px;margin:0 auto;display:block}
+.bar .primary{max-width:560px;margin:0 auto;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:360px){.bar .primary{font-size:20px;padding-inline:8px}}
 #out img{width:100%;border-radius:12px;border:1px solid var(--line)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 @container app (max-width:308px){.qty{grid-template-columns:minmax(44px,auto) 48px minmax(44px,1fr) 48px;gap:6px}.card{padding:14px}}
-@container app (max-width:228px){.qty{grid-template-columns:48px minmax(40px,1fr) 48px}.qty .u{grid-column:1/-1;flex-direction:row;align-items:baseline;gap:8px}.card{padding:12px}.mode button{font-size:18px;padding:8px}h1{font-size:26px}}
+@container app (max-width:228px){.qty{grid-template-columns:48px minmax(40px,1fr) 48px}.qty .u{grid-column:1/-1;flex-direction:row;align-items:baseline;gap:8px}.card{padding:12px}.mode button{font-size:17px;padding:8px 4px}h1{font-size:26px}}
 </style>
 </head>
 <body>
@@ -150,20 +160,67 @@ button{font:inherit;cursor:pointer;border-radius:12px;border:2px solid var(--lin
 <script>
 /* 盤點核心邏輯：不碰畫面，只處理資料，方便單元測試 */
 const Core = (() => {
-  // 每項商品都有三格：箱、盒、袋（沒有的包裝保持 0）。順序即下拉選單與摘要圖的順序。
+  // 每項商品預設三格：箱、盒、袋（沒有的包裝保持 0）
   const UNITS = ["箱", "盒", "袋"];
-  // 少數商品的第二格不是「盒」，在這裡另外指定
-  const UNIT_OVERRIDES = { "優質螺旋藻": ["箱", "罐", "袋"] };
-  const NAMES = [
-    "藻一杯", "抹茶 YOUNG 菌", "Super SOD-like", "金剛密碼", "12 種菌", "超級金剛", "金剛S膠囊", "蔓越莓酵素",
-    "顏亮亮膠囊", "恆好睡膠囊", "優質螺旋藻", "優質 MCT 椰子油", "西芹蔬果青汁", "西芹羽衣", "西芹粉", "台灣香檬飲",
-    "青汁達人", "甘露飲", "鈣離子養生湯", "布道咖哩", "淨食番茄", "薑一壺", "禪滴咖啡", "禪滴紅茶拿鐵", "寒天咖啡",
-    "咖啡拿鐵", "咖啡達人", "黑藜麥拿鐵", "禪滴米蛋白", "綠咖啡 30 入", "禪滴綠原酸濾掛式咖啡", "神奇米胜肽",
-    "覓玉黃金元素", "禪滴安心堅果", "南瓜鬆", "鈣離子養生餅", "明日葉脆餅", "雪蓮子穀麥脆片", "小米松子酥",
-    "覓玉爆米花（芥末）", "覓玉爆米花（巧克力）", "覓玉爆米花（檸檬）", "檸檬薄片", "馬鈴薯脆片（芥末口味）",
+
+  /* 商品清單（順序 = 下拉選單與摘要圖的順序）
+   * - id：固定編號，用來對應盤點紀錄。不可修改、不可重複使用。
+   * - 新增商品：加一行，id 用「目前最大的 id + 1」，放在想要的位置。
+   * - 停產：加上「停產: true」，盤點清單就不會出現；要恢復就拿掉。
+   * - 少數商品包裝不同：加上 units，例如 units: ["箱", "罐", "袋"]。
+   * - 改名：直接改 name，盤點紀錄不受影響。
+   */
+  const CATALOG = [
+    { id: 0, name: "藻一杯" },
+    { id: 1, name: "抹茶 YOUNG 菌" },
+    { id: 2, name: "Super SOD-like" },
+    { id: 3, name: "金剛密碼", 停產: true },
+    { id: 4, name: "12 種菌" },
+    { id: 5, name: "超級金剛" },
+    { id: 6, name: "金剛S膠囊", 停產: true },
+    { id: 7, name: "蔓越莓酵素" },
+    { id: 8, name: "顏亮亮膠囊" },
+    { id: 9, name: "恆好睡膠囊", 停產: true },
+    { id: 10, name: "優質螺旋藻", units: ["箱", "罐", "袋"] },
+    { id: 11, name: "優質 MCT 椰子油" },
+    { id: 12, name: "西芹蔬果青汁", 停產: true },
+    { id: 13, name: "西芹羽衣" },
+    { id: 14, name: "西芹粉", 停產: true },
+    { id: 15, name: "台灣香檬飲" },
+    { id: 16, name: "青汁達人" },
+    { id: 17, name: "甘露飲" },
+    { id: 18, name: "鈣離子養生湯" },
+    { id: 19, name: "布道咖哩" },
+    { id: 20, name: "淨食番茄" },
+    { id: 21, name: "薑一壺" },
+    { id: 22, name: "禪滴咖啡" },
+    { id: 23, name: "禪滴紅茶拿鐵" },
+    { id: 24, name: "寒天咖啡" },
+    { id: 25, name: "咖啡拿鐵", 停產: true },
+    { id: 26, name: "咖啡達人" },
+    { id: 27, name: "黑藜麥拿鐵" },
+    { id: 28, name: "禪滴米蛋白" },
+    { id: 29, name: "綠咖啡 30 入" },
+    { id: 30, name: "禪滴綠原酸濾掛式咖啡", 停產: true },
+    { id: 31, name: "神奇米胜肽" },
+    { id: 32, name: "覓玉黃金元素" },
+    { id: 33, name: "禪滴安心堅果" },
+    { id: 34, name: "南瓜鬆" },
+    { id: 35, name: "鈣離子養生餅" },
+    { id: 36, name: "明日葉脆餅" },
+    { id: 37, name: "雪蓮子穀麥脆片" },
+    { id: 38, name: "小米松子酥" },
+    { id: 39, name: "覓玉爆米花（芥末）" },
+    { id: 40, name: "覓玉爆米花（巧克力）" },
+    { id: 41, name: "覓玉爆米花（檸檬）" },
+    { id: 42, name: "檸檬薄片" },
+    { id: 43, name: "馬鈴薯脆片（芥末口味）" },
   ];
-  const PRODUCTS = NAMES.map((name, id) => ({ id, name, units: (UNIT_OVERRIDES[name] || UNITS).slice() }));
-  // 商品清單有增減或換順序時，版本號要加一，讓手機上的舊暫存作廢
+  const PRODUCTS = CATALOG.filter(p => !p.停產).map(p => ({ id: p.id, name: p.name, units: (p.units || UNITS).slice() }));
+  const BY_ID = new Map(PRODUCTS.map(p => [p.id, p]));
+  const POS = new Map(PRODUCTS.map((p, i) => [p.id, i]));
+  const byId = id => BY_ID.get(id);
+  // 商品用固定 id 對應，增刪商品不必再改版本號
   const STORAGE_KEY = "mei-inventory-v2";
 
   const search = (products, text) => {
@@ -228,12 +285,13 @@ const Core = (() => {
   const addEntry = (entries, { pid, sign, q, t, id }) => entries.concat([{ id, pid, sign, q, t }]);
   const removeEntry = (entries, id) => entries.filter(e => e.id !== id);
 
-  const countedIds = entries => [...new Set(entries.map(e => e.pid))].sort((a, b) => a - b);
+  // 只算目前在清單上的商品，依清單順序排列
+  const countedIds = entries => [...new Set(entries.map(e => e.pid))].filter(id => POS.has(id)).sort((a, b) => POS.get(a) - POS.get(b));
 
   // 摘要圖的三個區塊
   const summarize = (entries, products) => {
     const ids = countedIds(entries);
-    const has = ids.filter(id => Object.values(totals(entries, products[id])).some(v => v > 0));
+    const has = ids.filter(id => Object.values(totals(entries, byId(id))).some(v => v > 0));
     const zero = ids.filter(id => !has.includes(id));
     const none = products.filter(p => !ids.includes(p.id)).map(p => p.id);
     return { counted: ids, has, zero, none };
@@ -259,7 +317,7 @@ const Core = (() => {
     return { who: "", entries: [] };
   };
 
-  return { PRODUCTS, UNITS, STORAGE_KEY, FONT_KEY, FONT_SCALES, fontScale, search, totals, isCounted, sanitizeQty, step, formatTotals, formatEntry,
+  return { CATALOG, PRODUCTS, byId, UNITS, STORAGE_KEY, FONT_KEY, FONT_SCALES, fontScale, search, totals, isCounted, sanitizeQty, step, formatTotals, formatEntry,
     validate, preview, addEntry, removeEntry, countedIds, summarize, dateStr, loadState };
 })();
 if (typeof module !== "undefined") module.exports = Core;
@@ -326,9 +384,9 @@ if (typeof module !== "undefined") module.exports = Core;
 
   function choose(pid) {
     cur = pid; sign = 1;
-    $("chosenName").textContent = P[pid].name;
+    $("chosenName").textContent = Core.byId(pid).name;
     $("chosen").hidden = false; $("pickBox").hidden = true; $("plist").hidden = true; $("enter").hidden = false;
-    $("qtys").innerHTML = P[pid].units.map(u => `<div class="qty"><span class="u">${u}<span class="now" data-now="${u}"></span></span>
+    $("qtys").innerHTML = Core.byId(pid).units.map(u => `<div class="qty"><span class="u">${u}<span class="now" data-now="${u}"></span></span>
       <button data-step="-1" data-u="${u}" aria-label="${u}減一">−</button>
       <input type="text" inputmode="numeric" id="q-${u}" data-u="${u}" value="0" aria-label="${u}數量">
       <button data-step="1" data-u="${u}" aria-label="${u}加一">＋</button></div>`).join("");
@@ -342,7 +400,7 @@ if (typeof module !== "undefined") module.exports = Core;
   $("change").addEventListener("click", backToPick);
 
   /* ---------- 填數量 ---------- */
-  const raw = () => Object.fromEntries(P[cur].units.map(u => [u, $("q-" + u).value]));
+  const raw = () => Object.fromEntries(Core.byId(cur).units.map(u => [u, $("q-" + u).value]));
   $("mAdd").addEventListener("click", () => { sign = 1; update(); });
   $("mSub").addEventListener("click", () => { sign = -1; update(); });
   $("qtys").addEventListener("click", e => {
@@ -357,10 +415,12 @@ if (typeof module !== "undefined") module.exports = Core;
 
   function update() {
     if (cur == null) return;
-    const p = P[cur], has = Core.isCounted(S.entries, cur), t = Core.totals(S.entries, p);
+    const p = Core.byId(cur), has = Core.isCounted(S.entries, cur), t = Core.totals(S.entries, p);
     $("mAdd").className = sign > 0 ? "on-add" : ""; $("mSub").className = sign < 0 ? "on-sub" : "";
-    $("mAdd").textContent = (sign > 0 ? "✓ " : "") + "＋ 增加";
-    $("mSub").textContent = (sign < 0 ? "✓ " : "") + "－ 減少";
+    $("mAdd").textContent = "＋ 增加";
+    $("mSub").textContent = "－ 減少";
+    $("mAdd").setAttribute("aria-pressed", String(sign > 0));
+    $("mSub").setAttribute("aria-pressed", String(sign < 0));
     $("addBtn").classList.toggle("sub", sign < 0);
     $("addBtn").textContent = sign < 0 ? "確定減少" : "加入";
     document.querySelectorAll("[data-now]").forEach(el => { el.textContent = has ? `目前 ${t[el.dataset.now]}` : ""; });
@@ -385,7 +445,7 @@ if (typeof module !== "undefined") module.exports = Core;
   }
 
   $("addBtn").addEventListener("click", () => {
-    const res = Core.validate({ who: $("who").value, product: P[cur], raw: raw(), sign, entries: S.entries });
+    const res = Core.validate({ who: $("who").value, product: Core.byId(cur), raw: raw(), sign, entries: S.entries });
     if (!res.ok) { showError(res.error); return; }
     S.entries = Core.addEntry(S.entries, { id: Date.now() + Math.random(), pid: cur, sign, q: res.q, t: Date.now() });
     save(); backToPick(); renderRows();
@@ -398,7 +458,7 @@ if (typeof module !== "undefined") module.exports = Core;
     $("cnt").textContent = ids.length ? `（${ids.length} 項）` : "";
     if (!ids.length) { $("rows").innerHTML = '<p class="empty">還沒有資料。從上面選一個商品開始。</p>'; return; }
     $("rows").innerHTML = ids.map(pid => {
-      const p = P[pid];
+      const p = Core.byId(pid);
       const es = S.entries.filter(e => e.pid === pid).map(e => {
         const tm = new Date(e.t), hm = `${tm.getHours()}:${String(tm.getMinutes()).padStart(2, "0")}`;
         return `<div class="entry"><span class="${e.sign < 0 ? "sub" : ""}">${hm}　${e.sign < 0 ? "減少" : "增加"} ${Core.formatEntry(e)}</span>
@@ -424,7 +484,7 @@ if (typeof module !== "undefined") module.exports = Core;
       for (const part of txt.split("、")) { const t = line ? line + "、" + part : part; if (x.measureText(t).width > max && line) { out.push(line + "、"); line = part; } else line = t; }
       if (line) out.push(line); return out;
     };
-    const zLines = sum.zero.length ? wrap(sum.zero.map(i => P[i].name).join("、"), W - pad * 2 - 48, `36px ${F}`) : [];
+    const zLines = sum.zero.length ? wrap(sum.zero.map(i => Core.byId(i).name).join("、"), W - pad * 2 - 48, `36px ${F}`) : [];
     let H = pad + 170 + rowH * Math.max(sum.has.length, 1) + 40;
     if (zLines.length) H += 120 + zLines.length * 54;
     c.width = W; c.height = H + pad;
@@ -438,7 +498,7 @@ if (typeof module !== "undefined") module.exports = Core;
     y += 40; x.fillStyle = "#15242a"; x.fillRect(pad, y, W - pad * 2, 3);
     if (!sum.has.length) { x.fillStyle = "#52646b"; x.font = `40px ${F}`; x.fillText("沒有庫存大於 0 的商品", pad, y + rowH - 30); y += rowH; }
     sum.has.forEach((pid, i) => {
-      const p = P[pid], t = Core.totals(S.entries, p);
+      const p = Core.byId(pid), t = Core.totals(S.entries, p);
       if (i % 2) { x.fillStyle = "#eef4f3"; x.fillRect(pad, y + 3, W - pad * 2, rowH); }
       const by = y + rowH / 2 + 18;
       x.fillStyle = "#15242a"; x.font = `44px ${F}`;

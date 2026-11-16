@@ -1,19 +1,66 @@
 /* 盤點核心邏輯：不碰畫面，只處理資料，方便單元測試 */
 const Core = (() => {
-  // 每項商品都有三格：箱、盒、袋（沒有的包裝保持 0）。順序即下拉選單與摘要圖的順序。
+  // 每項商品預設三格：箱、盒、袋（沒有的包裝保持 0）
   const UNITS = ["箱", "盒", "袋"];
-  // 少數商品的第二格不是「盒」，在這裡另外指定
-  const UNIT_OVERRIDES = { "優質螺旋藻": ["箱", "罐", "袋"] };
-  const NAMES = [
-    "藻一杯", "抹茶 YOUNG 菌", "Super SOD-like", "金剛密碼", "12 種菌", "超級金剛", "金剛S膠囊", "蔓越莓酵素",
-    "顏亮亮膠囊", "恆好睡膠囊", "優質螺旋藻", "優質 MCT 椰子油", "西芹蔬果青汁", "西芹羽衣", "西芹粉", "台灣香檬飲",
-    "青汁達人", "甘露飲", "鈣離子養生湯", "布道咖哩", "淨食番茄", "薑一壺", "禪滴咖啡", "禪滴紅茶拿鐵", "寒天咖啡",
-    "咖啡拿鐵", "咖啡達人", "黑藜麥拿鐵", "禪滴米蛋白", "綠咖啡 30 入", "禪滴綠原酸濾掛式咖啡", "神奇米胜肽",
-    "覓玉黃金元素", "禪滴安心堅果", "南瓜鬆", "鈣離子養生餅", "明日葉脆餅", "雪蓮子穀麥脆片", "小米松子酥",
-    "覓玉爆米花（芥末）", "覓玉爆米花（巧克力）", "覓玉爆米花（檸檬）", "檸檬薄片", "馬鈴薯脆片（芥末口味）",
+
+  /* 商品清單（順序 = 下拉選單與摘要圖的順序）
+   * - id：固定編號，用來對應盤點紀錄。不可修改、不可重複使用。
+   * - 新增商品：加一行，id 用「目前最大的 id + 1」，放在想要的位置。
+   * - 停產：加上「停產: true」，盤點清單就不會出現；要恢復就拿掉。
+   * - 少數商品包裝不同：加上 units，例如 units: ["箱", "罐", "袋"]。
+   * - 改名：直接改 name，盤點紀錄不受影響。
+   */
+  const CATALOG = [
+    { id: 0, name: "藻一杯" },
+    { id: 1, name: "抹茶 YOUNG 菌" },
+    { id: 2, name: "Super SOD-like" },
+    { id: 3, name: "金剛密碼", 停產: true },
+    { id: 4, name: "12 種菌" },
+    { id: 5, name: "超級金剛" },
+    { id: 6, name: "金剛S膠囊", 停產: true },
+    { id: 7, name: "蔓越莓酵素" },
+    { id: 8, name: "顏亮亮膠囊" },
+    { id: 9, name: "恆好睡膠囊", 停產: true },
+    { id: 10, name: "優質螺旋藻", units: ["箱", "罐", "袋"] },
+    { id: 11, name: "優質 MCT 椰子油" },
+    { id: 12, name: "西芹蔬果青汁", 停產: true },
+    { id: 13, name: "西芹羽衣" },
+    { id: 14, name: "西芹粉", 停產: true },
+    { id: 15, name: "台灣香檬飲" },
+    { id: 16, name: "青汁達人" },
+    { id: 17, name: "甘露飲" },
+    { id: 18, name: "鈣離子養生湯" },
+    { id: 19, name: "布道咖哩" },
+    { id: 20, name: "淨食番茄" },
+    { id: 21, name: "薑一壺" },
+    { id: 22, name: "禪滴咖啡" },
+    { id: 23, name: "禪滴紅茶拿鐵" },
+    { id: 24, name: "寒天咖啡" },
+    { id: 25, name: "咖啡拿鐵", 停產: true },
+    { id: 26, name: "咖啡達人" },
+    { id: 27, name: "黑藜麥拿鐵" },
+    { id: 28, name: "禪滴米蛋白" },
+    { id: 29, name: "綠咖啡 30 入" },
+    { id: 30, name: "禪滴綠原酸濾掛式咖啡", 停產: true },
+    { id: 31, name: "神奇米胜肽" },
+    { id: 32, name: "覓玉黃金元素" },
+    { id: 33, name: "禪滴安心堅果" },
+    { id: 34, name: "南瓜鬆" },
+    { id: 35, name: "鈣離子養生餅" },
+    { id: 36, name: "明日葉脆餅" },
+    { id: 37, name: "雪蓮子穀麥脆片" },
+    { id: 38, name: "小米松子酥" },
+    { id: 39, name: "覓玉爆米花（芥末）" },
+    { id: 40, name: "覓玉爆米花（巧克力）" },
+    { id: 41, name: "覓玉爆米花（檸檬）" },
+    { id: 42, name: "檸檬薄片" },
+    { id: 43, name: "馬鈴薯脆片（芥末口味）" },
   ];
-  const PRODUCTS = NAMES.map((name, id) => ({ id, name, units: (UNIT_OVERRIDES[name] || UNITS).slice() }));
-  // 商品清單有增減或換順序時，版本號要加一，讓手機上的舊暫存作廢
+  const PRODUCTS = CATALOG.filter(p => !p.停產).map(p => ({ id: p.id, name: p.name, units: (p.units || UNITS).slice() }));
+  const BY_ID = new Map(PRODUCTS.map(p => [p.id, p]));
+  const POS = new Map(PRODUCTS.map((p, i) => [p.id, i]));
+  const byId = id => BY_ID.get(id);
+  // 商品用固定 id 對應，增刪商品不必再改版本號
   const STORAGE_KEY = "mei-inventory-v2";
 
   const search = (products, text) => {
@@ -78,12 +125,13 @@ const Core = (() => {
   const addEntry = (entries, { pid, sign, q, t, id }) => entries.concat([{ id, pid, sign, q, t }]);
   const removeEntry = (entries, id) => entries.filter(e => e.id !== id);
 
-  const countedIds = entries => [...new Set(entries.map(e => e.pid))].sort((a, b) => a - b);
+  // 只算目前在清單上的商品，依清單順序排列
+  const countedIds = entries => [...new Set(entries.map(e => e.pid))].filter(id => POS.has(id)).sort((a, b) => POS.get(a) - POS.get(b));
 
   // 摘要圖的三個區塊
   const summarize = (entries, products) => {
     const ids = countedIds(entries);
-    const has = ids.filter(id => Object.values(totals(entries, products[id])).some(v => v > 0));
+    const has = ids.filter(id => Object.values(totals(entries, byId(id))).some(v => v > 0));
     const zero = ids.filter(id => !has.includes(id));
     const none = products.filter(p => !ids.includes(p.id)).map(p => p.id);
     return { counted: ids, has, zero, none };
@@ -109,7 +157,7 @@ const Core = (() => {
     return { who: "", entries: [] };
   };
 
-  return { PRODUCTS, UNITS, STORAGE_KEY, FONT_KEY, FONT_SCALES, fontScale, search, totals, isCounted, sanitizeQty, step, formatTotals, formatEntry,
+  return { CATALOG, PRODUCTS, byId, UNITS, STORAGE_KEY, FONT_KEY, FONT_SCALES, fontScale, search, totals, isCounted, sanitizeQty, step, formatTotals, formatEntry,
     validate, preview, addEntry, removeEntry, countedIds, summarize, dateStr, loadState };
 })();
 if (typeof module !== "undefined") module.exports = Core;

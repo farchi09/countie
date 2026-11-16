@@ -16,26 +16,61 @@ const entry = (pid, sign, q, id = Math.random()) => ({ id, pid, sign, q, t: 0 })
 const plain = v => JSON.parse(JSON.stringify(v)); // vm 物件與本地物件比較前先轉成一般物件
 
 describe("商品清單", () => {
-  test("共 44 項，名稱不重複", () => {
-    assert.equal(P.length, 44);
-    assert.equal(new Set(P.map(p => p.name)).size, 44);
+  test("盤點清單共 37 項，名稱不重複", () => {
+    assert.equal(P.length, 37);
+    assert.equal(new Set(P.map(p => p.name)).size, 37);
   });
-  test("id 與位置一致", () => P.forEach((p, i) => assert.equal(p.id, i)));
-  test("金剛密碼與 12 種菌是兩項獨立商品", () => {
-    assert.ok(byName("金剛密碼"));
+  test("每項都能用編號找回自己", () => P.forEach(p => assert.equal(Core.byId(p.id), p)));
+  test("12 種菌仍在清單上", () => {
     assert.ok(byName("12 種菌"));
   });
   test("每項商品都有箱、盒、袋三格（螺旋藻為箱、罐、袋）", () => {
     P.forEach(p => assert.deepEqual(plain(p.units), p.name === "優質螺旋藻" ? ["箱", "罐", "袋"] : ["箱", "盒", "袋"], p.name));
   });
   test("原本只有箱袋的商品也有盒", () => {
-    for (const n of ["布道咖哩", "寒天咖啡", "咖啡拿鐵", "禪滴米蛋白"]) assert.deepEqual(plain(byName(n).units), ["箱", "盒", "袋"]);
+    for (const n of ["布道咖哩", "寒天咖啡", "禪滴米蛋白"]) assert.deepEqual(plain(byName(n).units), ["箱", "盒", "袋"]);
   });
   test("每項都以箱開頭", () => P.forEach(p => assert.equal(p.units[0], "箱")));
 });
 
+describe("停產與固定編號", () => {
+  const OFF = ["禪滴綠原酸濾掛式咖啡", "咖啡拿鐵", "西芹蔬果青汁", "西芹粉", "金剛S膠囊", "恆好睡膠囊", "金剛密碼"];
+  test("7 項停產商品不在盤點清單、搜尋不到", () => {
+    for (const n of OFF) {
+      assert.equal(byName(n), undefined, n);
+      assert.equal(Core.search(P, n).filter(p => p.name === n).length, 0, n);
+    }
+  });
+  test("停產商品仍保留在程式清單，之後可恢復", () => {
+    for (const n of OFF) assert.equal(Core.CATALOG.find(p => p.name === n)?.停產, true, n);
+    assert.equal(Core.CATALOG.length, 44);
+  });
+  test("固定編號不重複", () => assert.equal(new Set(Core.CATALOG.map(p => p.id)).size, Core.CATALOG.length));
+  test("留下來的商品編號沒變（舊的盤點紀錄仍對得上）", () => {
+    assert.equal(byName("藻一杯").id, 0);
+    assert.equal(byName("12 種菌").id, 4);
+    assert.equal(byName("淨食番茄").id, 20);
+    assert.equal(byName("馬鈴薯脆片（芥末口味）").id, 43);
+  });
+  test("用編號找商品", () => {
+    assert.equal(Core.byId(20).name, "淨食番茄");
+    assert.equal(Core.byId(3), undefined);
+  });
+  test("手機上還留著停產商品的紀錄：不計入已盤點與摘要", () => {
+    const es = [entry(3, 1, { 盒: 5 }), entry(algae.id, 1, { 盒: 1 })];
+    assert.deepEqual(plain(Core.countedIds(es)), [algae.id]);
+    const s = Core.summarize(es, P);
+    assert.deepEqual(plain(s.counted), [algae.id]);
+    assert.ok(!s.none.includes(3));
+  });
+  test("已盤點清單依商品清單順序，不是依編號", () => {
+    const es = [entry(tomato.id, 1, { 盒: 1 }), entry(algae.id, 1, { 盒: 1 })];
+    assert.deepEqual(plain(Core.countedIds(es)), [algae.id, tomato.id]);
+  });
+});
+
 describe("搜尋", () => {
-  test("空白回傳全部", () => assert.equal(Core.search(P, "  ").length, 44));
+  test("空白回傳全部", () => assert.equal(Core.search(P, "  ").length, 37));
   test("打「薑」只剩薑一壺", () => assert.deepEqual(plain(Core.search(P, "薑").map(p => p.name)), ["薑一壺"]));
   test("英文不分大小寫", () => assert.deepEqual(plain(Core.search(P, "sod").map(p => p.name)), ["Super SOD-like"]));
   test("找不到回傳空陣列", () => assert.equal(Core.search(P, "不存在").length, 0));
@@ -182,7 +217,7 @@ describe("摘要", () => {
     const s = Core.summarize(es, P);
     assert.deepEqual(plain(s.has), [algae.id]);
     assert.deepEqual(plain(s.zero).sort((a, b) => a - b), [1, tomato.id]);
-    assert.equal(s.none.length, 44 - 3);
+    assert.equal(s.none.length, 37 - 3);
     assert.ok(!s.none.includes(algae.id));
   });
   test("依商品清單順序排列", () => {
