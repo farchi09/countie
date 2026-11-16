@@ -225,10 +225,14 @@ test.describe("增加／減少", () => {
   test("切換按鈕會改變選取狀態與送出按鈕", async ({ page }) => {
     await pick(page, "藻一杯");
     await expect(page.locator("#mAdd")).toHaveClass("on-add");
-    await expect(page.locator("#mAdd")).toHaveText("✓ ＋ 增加");
+    await expect(page.locator("#mAdd")).toHaveText("＋ 增加");
+    await expect(page.locator("#mAdd")).toHaveAttribute("aria-pressed", "true");
     await page.locator("#mSub").tap();
     await expect(page.locator("#mSub")).toHaveClass("on-sub");
-    await expect(page.locator("#mSub")).toHaveText("✓ － 減少");
+    await expect(page.locator("#mSub")).toHaveText("－ 減少");
+    await expect(page.locator("#mSub")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#mAdd")).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator("#mAdd")).toHaveText("＋ 增加");
     await expect(page.locator("#mAdd")).not.toHaveClass("on-add");
     await expect(page.locator("#addBtn")).toHaveText("確定減少");
     await page.locator("#mAdd").tap();

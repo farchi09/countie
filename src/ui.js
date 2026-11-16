@@ -92,8 +92,10 @@
     if (cur == null) return;
     const p = Core.byId(cur), has = Core.isCounted(S.entries, cur), t = Core.totals(S.entries, p);
     $("mAdd").className = sign > 0 ? "on-add" : ""; $("mSub").className = sign < 0 ? "on-sub" : "";
-    $("mAdd").textContent = (sign > 0 ? "✓ " : "") + "＋ 增加";
-    $("mSub").textContent = (sign < 0 ? "✓ " : "") + "－ 減少";
+    $("mAdd").textContent = "＋ 增加";
+    $("mSub").textContent = "－ 減少";
+    $("mAdd").setAttribute("aria-pressed", String(sign > 0));
+    $("mSub").setAttribute("aria-pressed", String(sign < 0));
     $("addBtn").classList.toggle("sub", sign < 0);
     $("addBtn").textContent = sign < 0 ? "確定減少" : "加入";
     document.querySelectorAll("[data-now]").forEach(el => { el.textContent = has ? `目前 ${t[el.dataset.now]}` : ""; });
