@@ -16,9 +16,9 @@ const entry = (pid, sign, q, id = Math.random()) => ({ id, pid, sign, q, t: 0 })
 const plain = v => JSON.parse(JSON.stringify(v)); // vm 物件與本地物件比較前先轉成一般物件
 
 describe("商品清單", () => {
-  test("盤點清單共 37 項，名稱不重複", () => {
-    assert.equal(P.length, 37);
-    assert.equal(new Set(P.map(p => p.name)).size, 37);
+  test("盤點清單共 38 項，名稱不重複", () => {
+    assert.equal(P.length, 38);
+    assert.equal(new Set(P.map(p => p.name)).size, 38);
   });
   test("每項都能用編號找回自己", () => P.forEach(p => assert.equal(Core.byId(p.id), p)));
   test("12 種菌仍在清單上", () => {
@@ -31,6 +31,82 @@ describe("商品清單", () => {
     for (const n of ["布道咖哩", "寒天咖啡", "禪滴米蛋白"]) assert.deepEqual(plain(byName(n).units), ["箱", "盒", "袋"]);
   });
   test("每項都以箱開頭", () => P.forEach(p => assert.equal(p.units[0], "箱")));
+  test("新商品：酪梨海藻脆片（編號 44，排在最後，箱盒袋）", () => {
+    const p = byName("酪梨海藻脆片");
+    assert.equal(p.id, 44);
+    assert.equal(P[P.length - 1], p);
+    assert.deepEqual(plain(p.units), ["箱", "盒", "袋"]);
+    assert.equal(Core.search(P, "酪梨").length, 1);
+  });
+});
+
+describe("箱子裡面是什麼", () => {
+  const w = { who: "王", entries: [] };
+  test("箱子裡面可選袋裝、盒裝；螺旋藻是袋裝、罐裝", () => {
+    assert.deepEqual(plain(tomato.inners), ["袋", "盒"]);
+    assert.deepEqual(plain(spirulina.inners), ["袋", "罐"]);
+  });
+  test("有填箱但沒選裡面是什麼：擋下並說明", () => {
+    const r = Core.validate({ ...w, product: tomato, sign: 1, raw: { 箱: "2", 盒: "0", 袋: "0" } });
+    assert.equal(r.ok, false);
+    assert.equal(r.error.field, "inner");
+    assert.equal(r.error.message, "這幾箱裡面是袋裝還是盒裝？請選一個。");
+  });
+  test("螺旋藻的提示是袋裝還是罐裝", () => {
+    const r = Core.validate({ ...w, product: spirulina, sign: 1, raw: { 箱: "1", 罐: "0", 袋: "0" } });
+    assert.equal(r.error.message, "這幾箱裡面是袋裝還是罐裝？請選一個。");
+  });
+  test("不合的選項也擋下", () => {
+    assert.equal(Core.validate({ ...w, product: spirulina, sign: 1, inner: "盒", raw: { 箱: "1", 罐: "0", 袋: "0" } }).error.field, "inner");
+  });
+  test("箱是 0 時不用選，也不記裡面是什麼", () => {
+    const r = Core.validate({ ...w, product: tomato, sign: 1, inner: "盒", raw: { 箱: "0", 盒: "3", 袋: "0" } });
+    assert.equal(r.ok, true);
+    assert.equal(r.inner, undefined);
+    assert.deepEqual(plain(Core.addEntry([], { id: 1, pid: tomato.id, sign: 1, q: r.q, t: 0, inner: r.inner })[0]).inner, undefined);
+  });
+  test("選好就能送出，並記下裡面是什麼", () => {
+    const r = Core.validate({ ...w, product: tomato, sign: 1, inner: "袋", raw: { 箱: "2", 盒: "0", 袋: "0" } });
+    assert.equal(r.ok, true);
+    assert.equal(r.inner, "袋");
+    assert.equal(Core.addEntry([], { id: 1, pid: tomato.id, sign: 1, q: r.q, t: 0, inner: r.inner })[0].inner, "袋");
+  });
+  test("袋裝箱、盒裝箱分開合計，箱的總數不變", () => {
+    const es = [{ ...entry(tomato.id, 1, { 箱: 2 }), inner: "袋" }, { ...entry(tomato.id, 1, { 箱: 1, 盒: 5 }), inner: "盒" }];
+    assert.deepEqual(plain(Core.boxTotals(es, tomato)), { 袋: 2, 盒: 1 });
+    assert.equal(Core.totals(es, tomato).箱, 3);
+    assert.equal(Core.formatTotals(Core.totals(es, tomato), tomato.units, Core.boxTotals(es, tomato)), "2 箱（袋裝）　1 箱（盒裝）　5 盒　0 袋");
+  });
+  test("只有一種箱子時只顯示那一種；沒有箱子顯示 0 箱", () => {
+    const es = [{ ...entry(tomato.id, 1, { 箱: 1 }), inner: "盒" }];
+    assert.equal(Core.formatTotals(Core.totals(es, tomato), tomato.units, Core.boxTotals(es, tomato)), "1 箱（盒裝）　0 盒　0 袋");
+    assert.equal(Core.formatTotals(Core.totals([], tomato), tomato.units, Core.boxTotals([], tomato)), "0 箱　0 盒　0 袋");
+  });
+  test("減少箱子：只能從同一種裡面減", () => {
+    const es = [{ ...entry(tomato.id, 1, { 箱: 3 }), inner: "袋" }, { ...entry(tomato.id, 1, { 箱: 1 }), inner: "盒" }];
+    const base = { ...w, product: tomato, sign: -1, entries: es };
+    assert.equal(Core.validate({ ...base, inner: "袋", raw: { 箱: "3", 盒: "0", 袋: "0" } }).ok, true);
+    const bad = Core.validate({ ...base, inner: "盒", raw: { 箱: "2", 盒: "0", 袋: "0" } });
+    assert.equal(bad.ok, false);
+    assert.deepEqual(plain(bad.error.units), ["箱"]);
+    assert.equal(bad.error.message, "箱（盒裝）目前只有 1，不能減 2。");
+  });
+  test("這筆之後的箱子分項；還沒選時回傳 null", () => {
+    const es = [{ ...entry(tomato.id, 1, { 箱: 2 }), inner: "袋" }];
+    assert.deepEqual(plain(Core.previewBoxes(es, tomato, { 箱: "1" }, 1, "盒")), { 袋: 2, 盒: 1 });
+    assert.deepEqual(plain(Core.previewBoxes(es, tomato, { 箱: "1" }, -1, "袋")), { 袋: 1, 盒: 0 });
+    assert.equal(Core.previewBoxes(es, tomato, { 箱: "1" }, 1, undefined), null);
+    assert.deepEqual(plain(Core.previewBoxes(es, tomato, { 箱: "0" }, 1, undefined)), { 袋: 2, 盒: 0 });
+  });
+  test("舊紀錄的箱子沒記裡面是什麼：另外顯示成「箱」，放在最後", () => {
+    const es = [entry(tomato.id, 1, { 箱: 2, 盒: 5 }), { ...entry(tomato.id, 1, { 箱: 1 }), inner: "袋" }];
+    assert.deepEqual(plain(Core.boxTotals(es, tomato)), { 袋: 1, 盒: 0, "": 2 });
+    assert.equal(Core.formatTotals(Core.totals(es, tomato), tomato.units, Core.boxTotals(es, tomato)), "1 箱（袋裝）　2 箱　5 盒　0 袋");
+  });
+  test("每筆紀錄的文字帶出箱子裡面是什麼", () => {
+    assert.equal(Core.formatEntry({ q: { 箱: 2, 盒: 3 }, inner: "袋" }), "2 箱（袋裝） 3 盒");
+    assert.equal(Core.formatEntry({ q: { 箱: 2 } }), "2 箱");
+  });
 });
 
 describe("停產與固定編號", () => {
@@ -43,7 +119,7 @@ describe("停產與固定編號", () => {
   });
   test("停產商品仍保留在程式清單，之後可恢復", () => {
     for (const n of OFF) assert.equal(Core.CATALOG.find(p => p.name === n)?.停產, true, n);
-    assert.equal(Core.CATALOG.length, 44);
+    assert.equal(Core.CATALOG.length, 45);
   });
   test("固定編號不重複", () => assert.equal(new Set(Core.CATALOG.map(p => p.id)).size, Core.CATALOG.length));
   test("留下來的商品編號沒變（舊的盤點紀錄仍對得上）", () => {
@@ -70,7 +146,7 @@ describe("停產與固定編號", () => {
 });
 
 describe("搜尋", () => {
-  test("空白回傳全部", () => assert.equal(Core.search(P, "  ").length, 37));
+  test("空白回傳全部", () => assert.equal(Core.search(P, "  ").length, 38));
   test("打「薑」只剩薑一壺", () => assert.deepEqual(plain(Core.search(P, "薑").map(p => p.name)), ["薑一壺"]));
   test("英文不分大小寫", () => assert.deepEqual(plain(Core.search(P, "sod").map(p => p.name)), ["Super SOD-like"]));
   test("找不到回傳空陣列", () => assert.equal(Core.search(P, "不存在").length, 0));
@@ -217,7 +293,7 @@ describe("摘要", () => {
     const s = Core.summarize(es, P);
     assert.deepEqual(plain(s.has), [algae.id]);
     assert.deepEqual(plain(s.zero).sort((a, b) => a - b), [1, tomato.id]);
-    assert.equal(s.none.length, 37 - 3);
+    assert.equal(s.none.length, 38 - 3);
     assert.ok(!s.none.includes(algae.id));
   });
   test("依商品清單順序排列", () => {

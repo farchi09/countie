@@ -13,6 +13,11 @@ const zoom = page => page.evaluate(() => parseFloat(getComputedStyle(document.qu
 const noSideScroll = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const titleHeight = page => page.locator("h1").evaluate(el => el.getBoundingClientRect().height);
 
+const oneLine = (page, sel) => page.locator(sel).evaluate(el => {
+  const range = document.createRange(); range.selectNodeContents(el);
+  return new Set([...range.getClientRects()].map(r => Math.round(r.top))).size === 1 && el.scrollWidth <= el.clientWidth + 1;
+});
+
 test.describe("字體大小設定", () => {
   test("預設收起，按「字體大小」打開，按「好了」收起", async ({ page }) => {
     await expect(page.locator("#settings")).toBeHidden();
@@ -86,12 +91,12 @@ test.describe("字體大小設定", () => {
         await page.fill("#who", "王阿姨");
         await page.locator("#plist button", { hasText: "馬鈴薯脆片（芥末口味）" }).tap();
         expect(await noSideScroll(page)).toBeLessThanOrEqual(0);
-        // 底部「完成」按鈕完整留在畫面內
-        const bar = await page.evaluate(() => { const r = document.querySelector("#done").getBoundingClientRect(); return { r: r.right, b: r.bottom, w: innerWidth, h: innerHeight }; });
+        // 填數量時，底部是「加入」，完整留在畫面內
+        const bar = await page.evaluate(() => { const r = document.querySelector("#addBtn").getBoundingClientRect(); return { r: r.right, b: r.bottom, w: innerWidth, h: innerHeight }; });
         expect(bar.r).toBeLessThanOrEqual(bar.w + 1);
         expect(bar.b).toBeLessThanOrEqual(bar.h + 1);
-        // 「換商品」「增加」「減少」「完成」都不會被拆成好幾行，也沒有被截斷
-        for (const sel of ["#change", "#mAdd", "#mSub", "#done"]) {
+        // 「換商品」「增加」「減少」「加入」都不會被拆成好幾行，也沒有被截斷
+        for (const sel of ["#change", "#mAdd", "#mSub", "#addBtn"]) {
           const lines = await page.locator(sel).evaluate(el => {
             const range = document.createRange(); range.selectNodeContents(el);
             return new Set([...range.getClientRects()].map(r => Math.round(r.top))).size;
@@ -105,14 +110,32 @@ test.describe("字體大小設定", () => {
           const box = await page.locator(`button[data-step="1"][data-u="${u}"]`).boundingBox();
           expect(box.x + box.width).toBeLessThanOrEqual(vw + 1);
         }
+        // 「袋裝」「盒裝」按鈕在畫面內、字不會被截斷
+        for (const i of ["袋", "盒"]) {
+          const b = page.locator(`#inner button[data-inner="${i}"]`);
+          const box = await b.boundingBox();
+          expect(box.x + box.width).toBeLessThanOrEqual(vw + 1);
+          expect(await b.evaluate(el => el.scrollWidth > el.clientWidth + 1)).toBe(false);
+        }
         await page.locator('button[data-step="1"][data-u="袋"]').tap();
         await page.locator("#addBtn").tap();
         await expect(page.locator("#rows")).toContainText("0 箱　0 盒　1 袋");
         await page.locator("#plist button", { hasText: "馬鈴薯脆片（芥末口味）" }).tap();
         await page.locator("#mSub").tap();
         await page.fill("#q-袋", "1");
+        await expect(page.locator("#addBtn")).toHaveText("確定減少");
+        expect(await oneLine(page, "#addBtn")).toBe(true);
         await page.locator("#addBtn").tap();
+        // 回到選商品，底部換回「完成」，一樣不拆行、不截斷
+        await expect(page.locator("#done")).toBeVisible();
+        expect(await oneLine(page, "#done")).toBe(true);
         await expect(page.locator("#rows .row-head")).toContainText("0 箱　0 盒　0 袋");
+        // 已盤點的合計格子：不超出畫面、單位字不被截斷
+        for (const el of await page.locator("#rows .tot .pt").all()) {
+          const box = await el.boundingBox();
+          expect(box.x + box.width).toBeLessThanOrEqual(vw + 1);
+          expect(await el.evaluate(e => e.scrollWidth > e.clientWidth + 1)).toBe(false);
+        }
         await page.locator("#done").tap();
         await expect(page.locator("#summaryImg")).toBeVisible();
         expect(await noSideScroll(page)).toBeLessThanOrEqual(0);

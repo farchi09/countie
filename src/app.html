@@ -69,18 +69,34 @@ button{font:inherit;cursor:pointer;border-radius:12px;border:2px solid var(--lin
 .qty input{min-width:0;text-align:center;font-size:30px;font-weight:700;padding:8px 4px;font-variant-numeric:tabular-nums}
 .qty button{font-size:30px;padding:0;min-height:60px;min-width:0}
 .hint{font-size:18px;color:var(--muted);margin:0}
+#qtys{display:flex;flex-direction:column;gap:10px}
+/* 箱子那一格＋「這幾箱裡面是」袋裝／盒裝 */
+.boxgrp{display:flex;flex-direction:column;gap:10px;background:#f6faf9;border:2px solid var(--accent-soft);border-radius:16px;padding:12px}
+.inner-q{font-size:18px;font-weight:500;margin:0}
+.inner{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.inner button{font-size:21px;font-weight:700;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;gap:2px;padding:8px 4px}
+.inner button small{font-size:15px;font-weight:400}
+.inner button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.boxgrp .hint{font-size:16px}
 .err{font-size:18px;color:var(--minus);font-weight:500;margin:0}
 .result{font-size:20px;background:var(--bg);border-radius:12px;padding:10px 14px}
 .result b{color:var(--accent)}
 .rows{display:flex;flex-direction:column}
-.row{border-top:1px solid var(--line);padding:12px 0;display:flex;flex-direction:column;gap:6px}
+.row{border-top:1px solid var(--line);padding:14px 0;display:flex;flex-direction:column;gap:8px}
 .row:first-child{border-top:0}
-.row-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;font-size:22px}
-.row-head span{min-width:0;overflow-wrap:anywhere}
-.row-head b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.row-head{display:flex;flex-direction:column;gap:8px}
+.row-head .nm{font-size:22px;font-weight:700;min-width:0;overflow-wrap:anywhere}
+/* 合計：一格一個數量（數字大、單位小字在下），整格換行，不會在字中間斷開 */
+.tot{display:grid;grid-template-columns:repeat(var(--c,3),minmax(0,1fr));gap:6px}
+.pt{display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--bg);border-radius:10px;padding:6px 4px;line-height:1.2}
+.pt b{font-size:26px;font-variant-numeric:tabular-nums}
+.pt small{font-size:15px;color:var(--muted);white-space:nowrap}
+.pt.zero b{color:#9aa9ad;font-weight:500}
+.sep{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .entry{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:17px;color:var(--muted)}
 .entry .sub{color:var(--minus)}
-.entry button{min-height:40px;padding:4px 12px;font-size:16px}
+.entry .nw{white-space:nowrap}
+.entry button{min-height:40px;padding:4px 12px;font-size:16px;flex:none;white-space:nowrap}
 .entry button.sure{background:var(--minus);border-color:var(--minus);color:var(--card)}
 .empty{color:var(--muted);margin:0}
 #reset.sure{border-color:var(--minus);color:var(--minus)}
@@ -90,6 +106,8 @@ button{font:inherit;cursor:pointer;border-radius:12px;border:2px solid var(--lin
 @media (max-width:360px){.bar .primary{font-size:20px;padding-inline:8px}}
 #out img{width:100%;border-radius:12px;border:1px solid var(--line)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+/* 窄（大字體或小手機）：合計改兩欄，格數是單數時第一格（箱）橫跨整排，不留孤零零的一格 */
+@container app (max-width:302px){.tot{grid-template-columns:repeat(2,minmax(0,1fr))}.tot.odd .pt:first-child{grid-column:1/-1}}
 @container app (max-width:308px){.qty{grid-template-columns:minmax(44px,auto) 48px minmax(44px,1fr) 48px;gap:6px}.card{padding:14px}}
 @container app (max-width:228px){.qty{grid-template-columns:48px minmax(40px,1fr) 48px}.qty .u{grid-column:1/-1;flex-direction:row;align-items:baseline;gap:8px}.card{padding:12px}.mode button{font-size:17px;padding:8px 4px}h1{font-size:26px}}
 </style>
@@ -129,7 +147,6 @@ button{font:inherit;cursor:pointer;border-radius:12px;border:2px solid var(--lin
     <p class="hint">沒有的格子保持 0 就好。</p>
     <p class="result" id="result" hidden></p>
     <p class="err" id="err" hidden></p>
-    <button class="primary" id="addBtn">加入</button>
   </section>
 
   <section class="card">
@@ -148,6 +165,6 @@ button{font:inherit;cursor:pointer;border-radius:12px;border:2px solid var(--lin
     <button id="reset">清空，開始新的盤點</button>
   </section>
 </main>
-<div class="bar"><button class="primary" id="done">完成，產生摘要圖</button></div>
+<div class="bar"><button class="primary" id="addBtn" hidden>加入</button><button class="primary" id="done">完成，產生摘要圖</button></div>
 
 <!-- SCRIPTS -->

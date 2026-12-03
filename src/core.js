@@ -55,8 +55,13 @@ const Core = (() => {
     { id: 41, name: "覓玉爆米花（檸檬）" },
     { id: 42, name: "檸檬薄片" },
     { id: 43, name: "馬鈴薯脆片（芥末口味）" },
+    { id: 44, name: "酪梨海藻脆片" },
   ];
-  const PRODUCTS = CATALOG.filter(p => !p.停產).map(p => ({ id: p.id, name: p.name, units: (p.units || UNITS).slice() }));
+  // inners：箱子裡面可能裝的包裝（例如 袋、盒），整箱時要選是哪一種
+  const PRODUCTS = CATALOG.filter(p => !p.停產).map(p => {
+    const units = (p.units || UNITS).slice();
+    return { id: p.id, name: p.name, units, inners: units.slice(1).reverse() };
+  });
   const BY_ID = new Map(PRODUCTS.map(p => [p.id, p]));
   const POS = new Map(PRODUCTS.map((p, i) => [p.id, i]));
   const byId = id => BY_ID.get(id);
@@ -77,6 +82,19 @@ const Core = (() => {
     return t;
   };
 
+  /* 箱子依「裡面裝什麼」分開算：{ 袋: 1, 盒: 2 }
+   * 舊紀錄的箱子沒有記裡面是什麼，放在 "" 底下（有才出現） */
+  const boxTotals = (entries, product) => {
+    const b = {};
+    product.inners.forEach(i => { b[i] = 0; });
+    entries.filter(e => e.pid === product.id && e.q && e.q.箱).forEach(e => {
+      const k = product.inners.includes(e.inner) ? e.inner : "";
+      b[k] = (b[k] || 0) + e.sign * e.q.箱;
+    });
+    return b;
+  };
+  const innerLabel = i => `箱（${i}裝）`;
+
   const isCounted = (entries, pid) => entries.some(e => e.pid === pid);
 
   // 輸入框內容整理：只留數字、去掉開頭多餘的 0、最多 4 位
@@ -84,15 +102,22 @@ const Core = (() => {
 
   const step = (s, delta) => String(Math.max(0, (parseInt(s, 10) || 0) + delta));
 
-  const formatTotals = (t, units) => units.map(u => `${t[u] || 0} ${u}`).join("　");
+  /* 顯示用的分項：[[數量, 單位], …]
+   * 有分箱子裡面是什麼（bt）時，箱拆成「箱（袋裝）」「箱（盒裝）」，只列不是 0 的；都沒有就顯示 0 箱 */
+  const parts = (t, units, bt) => units.flatMap(u => {
+    if (u !== "箱" || !bt) return [[t[u] || 0, u]];
+    const bx = Object.keys(bt).filter(k => bt[k]).sort((a, b) => (a === "") - (b === ""));
+    return bx.length ? bx.map(k => [bt[k], k ? innerLabel(k) : "箱"]) : [[0, "箱"]];
+  });
+  const formatTotals = (t, units, bt) => parts(t, units, bt).map(([n, u]) => `${n} ${u}`).join("　");
 
-  const formatEntry = e => Object.entries(e.q).map(([u, v]) => `${v} ${u}`).join(" ") || "全部 0";
+  const formatEntry = e => Object.entries(e.q).map(([u, v]) => `${v} ${u === "箱" && e.inner ? innerLabel(e.inner) : u}`).join(" ") || "全部 0";
 
   /**
    * 檢查一筆輸入。raw = { 箱: "2", 盒: "" }（輸入框原始字串）
    * 回傳 { ok, q, error: { field: "who" | "qty", units?, message } }
    */
-  const validate = ({ who, product, raw, sign, entries }) => {
+  const validate = ({ who, product, raw, sign, entries, inner }) => {
     if (!String(who || "").trim()) {
       return { ok: false, error: { field: "who", message: "請先填寫盤點人的名字。" } };
     }
@@ -102,18 +127,30 @@ const Core = (() => {
     }
     const q = {};
     product.units.forEach(u => { const v = parseInt(raw[u], 10) || 0; if (v) q[u] = v; });
+    const boxIn = q.箱 ? inner : undefined;
+    if (q.箱 && !(product.inners || []).includes(inner)) {
+      const names = product.inners.map(i => i + "裝").join("還是");
+      return { ok: false, error: { field: "inner", message: `這幾箱裡面是${names}？請選一個。` } };
+    }
     if (sign < 0) {
       if (!Object.keys(q).length) {
         return { ok: false, error: { field: "qty", units: product.units.slice(), message: "減少的數量都是 0，請填要減少幾個。" } };
       }
       const t = totals(entries, product);
+      if (q.箱) {
+        const have = boxTotals(entries, product)[boxIn];
+        if (q.箱 > have) {
+          return { ok: false, error: { field: "qty", units: ["箱"], message: `${innerLabel(boxIn)}目前只有 ${have}，不能減 ${q.箱}。` } };
+        }
+      }
       for (const u of product.units) {
+        if (u === "箱") continue;
         if ((q[u] || 0) > t[u]) {
           return { ok: false, error: { field: "qty", units: [u], message: `${u}目前只有 ${t[u]}，不能減 ${q[u]}。` } };
         }
       }
     }
-    return { ok: true, q };
+    return boxIn ? { ok: true, q, inner: boxIn } : { ok: true, q };
   };
 
   const preview = (entries, product, raw, sign) => {
@@ -121,8 +158,16 @@ const Core = (() => {
     product.units.forEach(u => { after[u] = t[u] + sign * (parseInt(raw[u], 10) || 0); });
     return after;
   };
+  // 這筆之後的箱子分項；箱有填但還沒選裡面是什麼時回傳 null
+  const previewBoxes = (entries, product, raw, sign, inner) => {
+    const n = parseInt(raw.箱, 10) || 0, b = boxTotals(entries, product);
+    if (!n) return b;
+    if (!product.inners.includes(inner)) return null;
+    b[inner] += sign * n;
+    return b;
+  };
 
-  const addEntry = (entries, { pid, sign, q, t, id }) => entries.concat([{ id, pid, sign, q, t }]);
+  const addEntry = (entries, { pid, sign, q, t, id, inner }) => entries.concat([inner ? { id, pid, sign, q, inner, t } : { id, pid, sign, q, t }]);
   const removeEntry = (entries, id) => entries.filter(e => e.id !== id);
 
   // 只算目前在清單上的商品，依清單順序排列
@@ -157,7 +202,7 @@ const Core = (() => {
     return { who: "", entries: [] };
   };
 
-  return { CATALOG, PRODUCTS, byId, UNITS, STORAGE_KEY, FONT_KEY, FONT_SCALES, fontScale, search, totals, isCounted, sanitizeQty, step, formatTotals, formatEntry,
-    validate, preview, addEntry, removeEntry, countedIds, summarize, dateStr, loadState };
+  return { CATALOG, PRODUCTS, byId, UNITS, STORAGE_KEY, FONT_KEY, FONT_SCALES, fontScale, search, totals, boxTotals, innerLabel, parts, isCounted, sanitizeQty, step, formatTotals, formatEntry,
+    validate, preview, previewBoxes, addEntry, removeEntry, countedIds, summarize, dateStr, loadState };
 })();
 if (typeof module !== "undefined") module.exports = Core;

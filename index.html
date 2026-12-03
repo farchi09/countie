@@ -74,18 +74,34 @@ button{font:inherit;cursor:pointer;border-radius:12px;border:2px solid var(--lin
 .qty input{min-width:0;text-align:center;font-size:30px;font-weight:700;padding:8px 4px;font-variant-numeric:tabular-nums}
 .qty button{font-size:30px;padding:0;min-height:60px;min-width:0}
 .hint{font-size:18px;color:var(--muted);margin:0}
+#qtys{display:flex;flex-direction:column;gap:10px}
+/* 箱子那一格＋「這幾箱裡面是」袋裝／盒裝 */
+.boxgrp{display:flex;flex-direction:column;gap:10px;background:#f6faf9;border:2px solid var(--accent-soft);border-radius:16px;padding:12px}
+.inner-q{font-size:18px;font-weight:500;margin:0}
+.inner{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.inner button{font-size:21px;font-weight:700;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;gap:2px;padding:8px 4px}
+.inner button small{font-size:15px;font-weight:400}
+.inner button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.boxgrp .hint{font-size:16px}
 .err{font-size:18px;color:var(--minus);font-weight:500;margin:0}
 .result{font-size:20px;background:var(--bg);border-radius:12px;padding:10px 14px}
 .result b{color:var(--accent)}
 .rows{display:flex;flex-direction:column}
-.row{border-top:1px solid var(--line);padding:12px 0;display:flex;flex-direction:column;gap:6px}
+.row{border-top:1px solid var(--line);padding:14px 0;display:flex;flex-direction:column;gap:8px}
 .row:first-child{border-top:0}
-.row-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;font-size:22px}
-.row-head span{min-width:0;overflow-wrap:anywhere}
-.row-head b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.row-head{display:flex;flex-direction:column;gap:8px}
+.row-head .nm{font-size:22px;font-weight:700;min-width:0;overflow-wrap:anywhere}
+/* 合計：一格一個數量（數字大、單位小字在下），整格換行，不會在字中間斷開 */
+.tot{display:grid;grid-template-columns:repeat(var(--c,3),minmax(0,1fr));gap:6px}
+.pt{display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--bg);border-radius:10px;padding:6px 4px;line-height:1.2}
+.pt b{font-size:26px;font-variant-numeric:tabular-nums}
+.pt small{font-size:15px;color:var(--muted);white-space:nowrap}
+.pt.zero b{color:#9aa9ad;font-weight:500}
+.sep{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .entry{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:17px;color:var(--muted)}
 .entry .sub{color:var(--minus)}
-.entry button{min-height:40px;padding:4px 12px;font-size:16px}
+.entry .nw{white-space:nowrap}
+.entry button{min-height:40px;padding:4px 12px;font-size:16px;flex:none;white-space:nowrap}
 .entry button.sure{background:var(--minus);border-color:var(--minus);color:var(--card)}
 .empty{color:var(--muted);margin:0}
 #reset.sure{border-color:var(--minus);color:var(--minus)}
@@ -95,6 +111,8 @@ button{font:inherit;cursor:pointer;border-radius:12px;border:2px solid var(--lin
 @media (max-width:360px){.bar .primary{font-size:20px;padding-inline:8px}}
 #out img{width:100%;border-radius:12px;border:1px solid var(--line)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+/* 窄（大字體或小手機）：合計改兩欄，格數是單數時第一格（箱）橫跨整排，不留孤零零的一格 */
+@container app (max-width:302px){.tot{grid-template-columns:repeat(2,minmax(0,1fr))}.tot.odd .pt:first-child{grid-column:1/-1}}
 @container app (max-width:308px){.qty{grid-template-columns:minmax(44px,auto) 48px minmax(44px,1fr) 48px;gap:6px}.card{padding:14px}}
 @container app (max-width:228px){.qty{grid-template-columns:48px minmax(40px,1fr) 48px}.qty .u{grid-column:1/-1;flex-direction:row;align-items:baseline;gap:8px}.card{padding:12px}.mode button{font-size:17px;padding:8px 4px}h1{font-size:26px}}
 </style>
@@ -136,7 +154,6 @@ button{font:inherit;cursor:pointer;border-radius:12px;border:2px solid var(--lin
     <p class="hint">沒有的格子保持 0 就好。</p>
     <p class="result" id="result" hidden></p>
     <p class="err" id="err" hidden></p>
-    <button class="primary" id="addBtn">加入</button>
   </section>
 
   <section class="card">
@@ -155,7 +172,7 @@ button{font:inherit;cursor:pointer;border-radius:12px;border:2px solid var(--lin
     <button id="reset">清空，開始新的盤點</button>
   </section>
 </main>
-<div class="bar"><button class="primary" id="done">完成，產生摘要圖</button></div>
+<div class="bar"><button class="primary" id="addBtn" hidden>加入</button><button class="primary" id="done">完成，產生摘要圖</button></div>
 
 <script>
 /* 盤點核心邏輯：不碰畫面，只處理資料，方便單元測試 */
@@ -215,8 +232,13 @@ const Core = (() => {
     { id: 41, name: "覓玉爆米花（檸檬）" },
     { id: 42, name: "檸檬薄片" },
     { id: 43, name: "馬鈴薯脆片（芥末口味）" },
+    { id: 44, name: "酪梨海藻脆片" },
   ];
-  const PRODUCTS = CATALOG.filter(p => !p.停產).map(p => ({ id: p.id, name: p.name, units: (p.units || UNITS).slice() }));
+  // inners：箱子裡面可能裝的包裝（例如 袋、盒），整箱時要選是哪一種
+  const PRODUCTS = CATALOG.filter(p => !p.停產).map(p => {
+    const units = (p.units || UNITS).slice();
+    return { id: p.id, name: p.name, units, inners: units.slice(1).reverse() };
+  });
   const BY_ID = new Map(PRODUCTS.map(p => [p.id, p]));
   const POS = new Map(PRODUCTS.map((p, i) => [p.id, i]));
   const byId = id => BY_ID.get(id);
@@ -237,6 +259,19 @@ const Core = (() => {
     return t;
   };
 
+  /* 箱子依「裡面裝什麼」分開算：{ 袋: 1, 盒: 2 }
+   * 舊紀錄的箱子沒有記裡面是什麼，放在 "" 底下（有才出現） */
+  const boxTotals = (entries, product) => {
+    const b = {};
+    product.inners.forEach(i => { b[i] = 0; });
+    entries.filter(e => e.pid === product.id && e.q && e.q.箱).forEach(e => {
+      const k = product.inners.includes(e.inner) ? e.inner : "";
+      b[k] = (b[k] || 0) + e.sign * e.q.箱;
+    });
+    return b;
+  };
+  const innerLabel = i => `箱（${i}裝）`;
+
   const isCounted = (entries, pid) => entries.some(e => e.pid === pid);
 
   // 輸入框內容整理：只留數字、去掉開頭多餘的 0、最多 4 位
@@ -244,15 +279,22 @@ const Core = (() => {
 
   const step = (s, delta) => String(Math.max(0, (parseInt(s, 10) || 0) + delta));
 
-  const formatTotals = (t, units) => units.map(u => `${t[u] || 0} ${u}`).join("　");
+  /* 顯示用的分項：[[數量, 單位], …]
+   * 有分箱子裡面是什麼（bt）時，箱拆成「箱（袋裝）」「箱（盒裝）」，只列不是 0 的；都沒有就顯示 0 箱 */
+  const parts = (t, units, bt) => units.flatMap(u => {
+    if (u !== "箱" || !bt) return [[t[u] || 0, u]];
+    const bx = Object.keys(bt).filter(k => bt[k]).sort((a, b) => (a === "") - (b === ""));
+    return bx.length ? bx.map(k => [bt[k], k ? innerLabel(k) : "箱"]) : [[0, "箱"]];
+  });
+  const formatTotals = (t, units, bt) => parts(t, units, bt).map(([n, u]) => `${n} ${u}`).join("　");
 
-  const formatEntry = e => Object.entries(e.q).map(([u, v]) => `${v} ${u}`).join(" ") || "全部 0";
+  const formatEntry = e => Object.entries(e.q).map(([u, v]) => `${v} ${u === "箱" && e.inner ? innerLabel(e.inner) : u}`).join(" ") || "全部 0";
 
   /**
    * 檢查一筆輸入。raw = { 箱: "2", 盒: "" }（輸入框原始字串）
    * 回傳 { ok, q, error: { field: "who" | "qty", units?, message } }
    */
-  const validate = ({ who, product, raw, sign, entries }) => {
+  const validate = ({ who, product, raw, sign, entries, inner }) => {
     if (!String(who || "").trim()) {
       return { ok: false, error: { field: "who", message: "請先填寫盤點人的名字。" } };
     }
@@ -262,18 +304,30 @@ const Core = (() => {
     }
     const q = {};
     product.units.forEach(u => { const v = parseInt(raw[u], 10) || 0; if (v) q[u] = v; });
+    const boxIn = q.箱 ? inner : undefined;
+    if (q.箱 && !(product.inners || []).includes(inner)) {
+      const names = product.inners.map(i => i + "裝").join("還是");
+      return { ok: false, error: { field: "inner", message: `這幾箱裡面是${names}？請選一個。` } };
+    }
     if (sign < 0) {
       if (!Object.keys(q).length) {
         return { ok: false, error: { field: "qty", units: product.units.slice(), message: "減少的數量都是 0，請填要減少幾個。" } };
       }
       const t = totals(entries, product);
+      if (q.箱) {
+        const have = boxTotals(entries, product)[boxIn];
+        if (q.箱 > have) {
+          return { ok: false, error: { field: "qty", units: ["箱"], message: `${innerLabel(boxIn)}目前只有 ${have}，不能減 ${q.箱}。` } };
+        }
+      }
       for (const u of product.units) {
+        if (u === "箱") continue;
         if ((q[u] || 0) > t[u]) {
           return { ok: false, error: { field: "qty", units: [u], message: `${u}目前只有 ${t[u]}，不能減 ${q[u]}。` } };
         }
       }
     }
-    return { ok: true, q };
+    return boxIn ? { ok: true, q, inner: boxIn } : { ok: true, q };
   };
 
   const preview = (entries, product, raw, sign) => {
@@ -281,8 +335,16 @@ const Core = (() => {
     product.units.forEach(u => { after[u] = t[u] + sign * (parseInt(raw[u], 10) || 0); });
     return after;
   };
+  // 這筆之後的箱子分項；箱有填但還沒選裡面是什麼時回傳 null
+  const previewBoxes = (entries, product, raw, sign, inner) => {
+    const n = parseInt(raw.箱, 10) || 0, b = boxTotals(entries, product);
+    if (!n) return b;
+    if (!product.inners.includes(inner)) return null;
+    b[inner] += sign * n;
+    return b;
+  };
 
-  const addEntry = (entries, { pid, sign, q, t, id }) => entries.concat([{ id, pid, sign, q, t }]);
+  const addEntry = (entries, { pid, sign, q, t, id, inner }) => entries.concat([inner ? { id, pid, sign, q, inner, t } : { id, pid, sign, q, t }]);
   const removeEntry = (entries, id) => entries.filter(e => e.id !== id);
 
   // 只算目前在清單上的商品，依清單順序排列
@@ -317,8 +379,8 @@ const Core = (() => {
     return { who: "", entries: [] };
   };
 
-  return { CATALOG, PRODUCTS, byId, UNITS, STORAGE_KEY, FONT_KEY, FONT_SCALES, fontScale, search, totals, isCounted, sanitizeQty, step, formatTotals, formatEntry,
-    validate, preview, addEntry, removeEntry, countedIds, summarize, dateStr, loadState };
+  return { CATALOG, PRODUCTS, byId, UNITS, STORAGE_KEY, FONT_KEY, FONT_SCALES, fontScale, search, totals, boxTotals, innerLabel, parts, isCounted, sanitizeQty, step, formatTotals, formatEntry,
+    validate, preview, previewBoxes, addEntry, removeEntry, countedIds, summarize, dateStr, loadState };
 })();
 if (typeof module !== "undefined") module.exports = Core;
 </script>
@@ -331,7 +393,7 @@ if (typeof module !== "undefined") module.exports = Core;
     get: () => { try { return localStorage.getItem(Core.STORAGE_KEY); } catch (e) { return null; } },
     set: v => { try { localStorage.setItem(Core.STORAGE_KEY, v); } catch (e) { /* 無法暫存時照常使用 */ } },
   };
-  let S = Core.loadState(store.get()), cur = null, sign = 1, armed = null, resetArmed = false, resetTimer = null, lastBlob = null;
+  let S = Core.loadState(store.get()), cur = null, sign = 1, inner = null, armed = null, resetArmed = false, resetTimer = null, lastBlob = null;
   const save = () => store.set(JSON.stringify(S));
   const dateStr = Core.dateStr(new Date());
 
@@ -362,6 +424,7 @@ if (typeof module !== "undefined") module.exports = Core;
   $("who").addEventListener("input", e => {
     S.who = e.target.value.trim(); save();
     $("who").classList.remove("bad"); $("whoErr").hidden = true;
+    dropSummary();
   });
 
   /* ---------- 選商品 ---------- */
@@ -383,18 +446,32 @@ if (typeof module !== "undefined") module.exports = Core;
   $("plist").addEventListener("click", e => { const b = e.target.closest("button[data-id]"); if (b) choose(+b.dataset.id); });
 
   function choose(pid) {
-    cur = pid; sign = 1;
-    $("chosenName").textContent = Core.byId(pid).name;
+    cur = pid; sign = 1; inner = null;
+    const p = Core.byId(pid);
+    $("chosenName").textContent = p.name;
     $("chosen").hidden = false; $("pickBox").hidden = true; $("plist").hidden = true; $("enter").hidden = false;
-    $("qtys").innerHTML = Core.byId(pid).units.map(u => `<div class="qty"><span class="u">${u}<span class="now" data-now="${u}"></span></span>
+    barFor(true);
+    const qtyRow = u => `<div class="qty"><span class="u">${u}<span class="now" data-now="${u}"></span></span>
       <button data-step="-1" data-u="${u}" aria-label="${u}減一">−</button>
       <input type="text" inputmode="numeric" id="q-${u}" data-u="${u}" value="0" aria-label="${u}數量">
-      <button data-step="1" data-u="${u}" aria-label="${u}加一">＋</button></div>`).join("");
+      <button data-step="1" data-u="${u}" aria-label="${u}加一">＋</button></div>`;
+    // 箱子那一格下面選「這幾箱裡面是」袋裝／盒裝（螺旋藻是袋裝／罐裝）
+    $("qtys").innerHTML = `<div class="boxgrp">${qtyRow("箱")}
+      <p class="inner-q" id="innerQ">這幾箱裡面是：</p>
+      <div class="inner" id="inner" role="group" aria-labelledby="innerQ">${p.inners.map(i =>
+        `<button data-inner="${i}" aria-pressed="false"><span>${i}裝</span><small data-nowin="${i}"></small></button>`).join("")}</div>
+      <p class="hint">兩種箱子都有？先加入一種，再加一筆另一種。</p></div>` + p.units.slice(1).map(qtyRow).join("");
     update();
     $("enter").scrollIntoView({ behavior: "smooth", block: "start" });
   }
+  /* 底部固定按鈕跟著步驟換：填數量時是「加入」／「確定減少」，其他時候是「完成，產生摘要圖」。
+   * 填完數量順手按最下面的按鈕就是加入，不會誤按到完成 */
+  function barFor(entering) {
+    $("addBtn").hidden = !entering; $("done").hidden = entering;
+  }
   function backToPick() {
     cur = null; $("chosen").hidden = true; $("pickBox").hidden = false; $("plist").hidden = false; $("enter").hidden = true;
+    barFor(false);
     $("q").value = ""; renderList();
   }
   $("change").addEventListener("click", backToPick);
@@ -404,6 +481,8 @@ if (typeof module !== "undefined") module.exports = Core;
   $("mAdd").addEventListener("click", () => { sign = 1; update(); });
   $("mSub").addEventListener("click", () => { sign = -1; update(); });
   $("qtys").addEventListener("click", e => {
+    const ib = e.target.closest("button[data-inner]");
+    if (ib) { inner = ib.dataset.inner; document.querySelectorAll("#inner button").forEach(x => x.classList.remove("bad")); update(); return; }
     const b = e.target.closest("button[data-step]"); if (!b) return;
     const i = $("q-" + b.dataset.u); i.value = Core.step(i.value, +b.dataset.step); i.classList.remove("bad"); update();
   });
@@ -423,11 +502,19 @@ if (typeof module !== "undefined") module.exports = Core;
     $("mSub").setAttribute("aria-pressed", String(sign < 0));
     $("addBtn").classList.toggle("sub", sign < 0);
     $("addBtn").textContent = sign < 0 ? "確定減少" : "加入";
-    document.querySelectorAll("[data-now]").forEach(el => { el.textContent = has ? `目前 ${t[el.dataset.now]}` : ""; });
+    const bt = Core.boxTotals(S.entries, p);
+    // 箱子的「目前」寫在袋裝／盒裝按鈕上，分開看得比較清楚
+    document.querySelectorAll("[data-now]").forEach(el => { el.textContent = has && el.dataset.now !== "箱" ? `目前 ${t[el.dataset.now]}` : ""; });
+    document.querySelectorAll("[data-nowin]").forEach(el => { el.textContent = has ? `目前 ${bt[el.dataset.nowin]} 箱` : ""; });
+    document.querySelectorAll("#inner button").forEach(b => {
+      const on = b.dataset.inner === inner; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
+    });
     const r = raw(), anyQty = p.units.some(u => (parseInt(r[u], 10) || 0) > 0);
     if (has && anyQty) {
+      const pb = Core.previewBoxes(S.entries, p, r, sign, inner);
       $("result").hidden = false;
-      $("result").innerHTML = `這筆之後：<b>${Core.formatTotals(Core.preview(S.entries, p, r, sign), p.units)}</b>`;
+      $("result").innerHTML = pb ? `這筆之後：<b>${Core.formatTotals(Core.preview(S.entries, p, r, sign), p.units, pb)}</b>`
+        : "這筆之後：選好「這幾箱裡面是」就會算出來";
     } else $("result").hidden = true;
     $("err").hidden = true;
   }
@@ -438,19 +525,45 @@ if (typeof module !== "undefined") module.exports = Core;
       $("who").scrollIntoView({ behavior: "smooth", block: "center" }); $("who").focus({ preventScroll: true });
       return;
     }
-    err.units.forEach(u => $("q-" + u).classList.add("bad"));
     $("err").textContent = err.message; $("err").hidden = false;
+    if (err.field === "inner") {
+      const bs = document.querySelectorAll("#inner button");
+      bs.forEach(b => b.classList.add("bad"));
+      $("inner").scrollIntoView({ behavior: "smooth", block: "center" }); bs[0].focus({ preventScroll: true });
+      return;
+    }
+    err.units.forEach(u => $("q-" + u).classList.add("bad"));
     const f = $("q-" + err.units[0]);
     f.scrollIntoView({ behavior: "smooth", block: "center" }); f.focus({ preventScroll: true });
   }
 
   $("addBtn").addEventListener("click", () => {
-    const res = Core.validate({ who: $("who").value, product: Core.byId(cur), raw: raw(), sign, entries: S.entries });
+    const res = Core.validate({ who: $("who").value, product: Core.byId(cur), raw: raw(), sign, entries: S.entries, inner });
     if (!res.ok) { showError(res.error); return; }
-    S.entries = Core.addEntry(S.entries, { id: Date.now() + Math.random(), pid: cur, sign, q: res.q, t: Date.now() });
-    save(); backToPick(); renderRows();
+    S.entries = Core.addEntry(S.entries, { id: Date.now() + Math.random(), pid: cur, sign, q: res.q, t: Date.now(), inner: res.inner });
+    save(); dropSummary(); backToPick(); renderRows();
     $("pick").scrollIntoView({ behavior: "smooth", block: "start" });
   });
+
+  // 資料一改（加入、刪除、改盤點人），舊的摘要圖就不對了：收起來，要再按「完成」重新產生
+  const esc = t => String(t).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+  // 摘要圖的替代文字：每項商品一行，跟圖上的數量一樣（報讀器、測試都看得到內容）
+  const altText = () => "盤點摘要圖：" + Core.summarize(S.entries, P).has.map(pid => {
+    const p = Core.byId(pid);
+    return `${p.name} ${Core.formatTotals(Core.totals(S.entries, p), p.units, Core.boxTotals(S.entries, p))}`;
+  }).join("；");
+  function dropSummary() {
+    if ($("outCard").hidden) return;
+    $("outCard").hidden = true; $("out").innerHTML = "";
+  }
+
+  // 合計格子；.sep 是看不到的「　」，讓報讀器和文字內容仍是「2 箱（袋裝）　5 盒　0 袋」
+  const tiles = p => {
+    const ps = Core.parts(Core.totals(S.entries, p), p.units, Core.boxTotals(S.entries, p));
+    // 4 格排成 2×2，其他一排最多 3 格
+    const c = ps.length === 4 ? 2 : Math.min(ps.length, 3);
+    return [`<div class="tot${ps.length % 2 ? " odd" : ""}" style="--c:${c}">`, ps.map(([n, u], i) => `<span class="pt${n ? "" : " zero"}"><b>${n}</b> <small>${u}</small>${i < ps.length - 1 ? '<span class="sep">　</span>' : ""}</span>`).join(""), "</div>"].join("");
+  };
 
   /* ---------- 已盤點清單 ---------- */
   function renderRows() {
@@ -461,16 +574,18 @@ if (typeof module !== "undefined") module.exports = Core;
       const p = Core.byId(pid);
       const es = S.entries.filter(e => e.pid === pid).map(e => {
         const tm = new Date(e.t), hm = `${tm.getHours()}:${String(tm.getMinutes()).padStart(2, "0")}`;
-        return `<div class="entry"><span class="${e.sign < 0 ? "sub" : ""}">${hm}　${e.sign < 0 ? "減少" : "增加"} ${Core.formatEntry(e)}</span>
+        return `<div class="entry"><span class="${e.sign < 0 ? "sub" : ""}"><span class="nw">${hm}　${e.sign < 0 ? "減少" : "增加"}</span> ${Object.keys(e.q).length
+          ? Object.entries(e.q).map(([u, v]) => `<span class="nw">${Core.formatEntry({ q: { [u]: v }, inner: e.inner })}</span>`).join(" ")
+          : Core.formatEntry(e)}</span>
           <button data-del="${e.id}" class="${armed === e.id ? "sure" : ""}">${armed === e.id ? "確定刪除" : "刪除"}</button></div>`;
       }).join("");
-      return `<div class="row" data-pid="${pid}"><div class="row-head"><span>${p.name}</span><b>${Core.formatTotals(Core.totals(S.entries, p), p.units)}</b></div>${es}</div>`;
+      return `<div class="row" data-pid="${pid}"><div class="row-head"><span class="nm">${p.name}</span>${tiles(p)}</div>${es}</div>`;
     }).join("");
   }
   $("rows").addEventListener("click", e => {
     const b = e.target.closest("button[data-del]"); if (!b) return;
     const id = +b.dataset.del;
-    if (armed === id) { S.entries = Core.removeEntry(S.entries, id); armed = null; save(); renderList(); } else armed = id;
+    if (armed === id) { S.entries = Core.removeEntry(S.entries, id); armed = null; save(); dropSummary(); renderList(); } else armed = id;
     renderRows();
   });
 
@@ -485,7 +600,15 @@ if (typeof module !== "undefined") module.exports = Core;
       if (line) out.push(line); return out;
     };
     const zLines = sum.zero.length ? wrap(sum.zero.map(i => Core.byId(i).name).join("、"), W - pad * 2 - 48, `36px ${F}`) : [];
-    let H = pad + 170 + rowH * Math.max(sum.has.length, 1) + 40;
+    // 每列先量好：數量太寬、商品名稱放不下時，數量改放第二行（列變高），名稱不截斷
+    const measure = (font, t) => { x.font = font; return x.measureText(t).width; };
+    const rowsInfo = sum.has.map(pid => {
+      const p = Core.byId(pid), ps = Core.parts(Core.totals(S.entries, p), p.units, Core.boxTotals(S.entries, p));
+      const qw = ps.reduce((a, [n, u]) => a + measure(`32px ${F}`, u) + 8 + measure(`bold 52px ${F}`, String(n)) + 28, 0);
+      const two = measure(`44px ${F}`, p.name) > W - pad * 2 - 32 - qw - 24;
+      return { pid, p, ps, two, h: two ? 160 : rowH };
+    });
+    let H = pad + 170 + (rowsInfo.reduce((a, r) => a + r.h, 0) || rowH) + 40;
     if (zLines.length) H += 120 + zLines.length * 54;
     c.width = W; c.height = H + pad;
     const roundRect = (a, b, w, h, r) => { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.fill(); };
@@ -497,20 +620,19 @@ if (typeof module !== "undefined") module.exports = Core;
     y += 80; x.font = `36px ${F}`; x.fillText(`共 ${sum.counted.length} 項商品${S.who ? "・盤點人：" + S.who : ""}`, pad, y);
     y += 40; x.fillStyle = "#15242a"; x.fillRect(pad, y, W - pad * 2, 3);
     if (!sum.has.length) { x.fillStyle = "#52646b"; x.font = `40px ${F}`; x.fillText("沒有庫存大於 0 的商品", pad, y + rowH - 30); y += rowH; }
-    sum.has.forEach((pid, i) => {
-      const p = Core.byId(pid), t = Core.totals(S.entries, p);
-      if (i % 2) { x.fillStyle = "#eef4f3"; x.fillRect(pad, y + 3, W - pad * 2, rowH); }
-      const by = y + rowH / 2 + 18;
+    rowsInfo.forEach(({ p, ps, two, h }, i) => {
+      if (i % 2) { x.fillStyle = "#eef4f3"; x.fillRect(pad, y + 3, W - pad * 2, h); }
+      const ny = two ? y + 62 : y + rowH / 2 + 18, by = two ? y + 132 : ny;
       x.fillStyle = "#15242a"; x.font = `44px ${F}`;
-      let nm = p.name; while (x.measureText(nm).width > W - pad * 2 - 430 && nm.length > 2) nm = nm.slice(0, -1);
+      let nm = p.name; while (x.measureText(nm).width > W - pad * 2 - 32 && nm.length > 2) nm = nm.slice(0, -1);
       if (nm !== p.name) nm += "…";
-      x.fillText(nm, pad + 16, by);
+      x.fillText(nm, pad + 16, ny);
       x.textAlign = "right"; let rx = W - pad - 16;
-      [...p.units].reverse().forEach(u => {
-        x.font = `32px ${F}`; x.fillStyle = "#52646b"; x.fillText(u, rx, by); rx -= 40;
-        x.font = `bold 52px ${F}`; x.fillStyle = t[u] ? "#15242a" : "#9aa9ad"; x.fillText(String(t[u]), rx, by); rx -= x.measureText(String(t[u])).width + 28;
+      [...ps].reverse().forEach(([n, u]) => {
+        x.font = `32px ${F}`; x.fillStyle = "#52646b"; x.fillText(u, rx, by); rx -= x.measureText(u).width + 8;
+        x.font = `bold 52px ${F}`; x.fillStyle = n ? "#15242a" : "#9aa9ad"; x.fillText(String(n), rx, by); rx -= x.measureText(String(n)).width + 28;
       });
-      x.textAlign = "left"; y += rowH; x.fillStyle = "#cfd9d8"; x.fillRect(pad, y, W - pad * 2, 2);
+      x.textAlign = "left"; y += h; x.fillStyle = "#cfd9d8"; x.fillRect(pad, y, W - pad * 2, 2);
     });
     y += 40;
     const box = (lines, title, bg, ink, font, lh) => {
@@ -534,7 +656,7 @@ if (typeof module !== "undefined") module.exports = Core;
     try { await Promise.race([document.fonts.load('44px "Noto Sans TC"'), new Promise(r => setTimeout(r, 1500))]); } catch (e) { /* 字型載不到就用系統字 */ }
     const c = draw();
     c.toBlob(b => { lastBlob = b; }, "image/png");
-    $("out").innerHTML = `<img id="summaryImg" src="${c.toDataURL("image/png")}" alt="盤點摘要圖" data-sections="${c.dataset.sections}">`;
+    $("out").innerHTML = `<img id="summaryImg" src="${c.toDataURL("image/png")}" alt="${esc(altText())}" data-sections="${c.dataset.sections}">`;
     $("outCard").hidden = false; $("outCard").scrollIntoView({ behavior: "smooth", block: "start" });
   });
   $("share").addEventListener("click", async () => {
@@ -558,7 +680,7 @@ if (typeof module !== "undefined") module.exports = Core;
       resetTimer = setTimeout(resetLabel, 4000); return;
     }
     S.entries = []; save(); resetLabel();
-    $("outCard").hidden = true; backToPick(); renderRows(); window.scrollTo({ top: 0, behavior: "smooth" });
+    dropSummary(); backToPick(); renderRows(); window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
   renderList(); renderRows();
