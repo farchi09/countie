@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="color-scheme" content="only light">
+<style>
+:root{
+  --bg:#eef2f1; --card:#fff; --ink:#15242a; --muted:#52646b; --line:#cfd9d8;
+  --accent:#0d6b6e; --accent-soft:#d9eeee; --err:#a3412b; --err-soft:#f6e3dd;
+  --ok-soft:#dcefe0; --ok-ink:#1d5b2c;
+  color-scheme:only light; -webkit-text-size-adjust:100%; text-size-adjust:100%;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg)}
+body{color:var(--ink);font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+  font-size:20px;line-height:1.5;padding:16px}
+main{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-size:28px;margin:4px 0 0}
+h2{font-size:22px;margin:0 0 8px}
+.card{background:var(--card);border-radius:16px;padding:18px;box-shadow:0 1px 3px rgba(21,36,42,.12)}
+label{display:block;font-weight:700;margin:0 0 6px}
+.field + .field{margin-top:16px}
+.row{display:flex;align-items:center;gap:10px}
+.unit{color:var(--muted);font-size:18px;white-space:nowrap}
+input,textarea{width:100%;font:inherit;font-size:26px;color:var(--ink);background:#fff;
+  border:2px solid var(--line);border-radius:12px;padding:10px 14px;min-height:60px}
+textarea{font-size:20px;min-height:80px;resize:vertical}
+input[type=datetime-local]{font-size:20px}
+input:focus,textarea:focus{outline:3px solid var(--accent-soft);border-color:var(--accent)}
+input[aria-invalid=true]{border-color:var(--err);background:var(--err-soft)}
+.hint{color:var(--muted);font-size:17px;margin-top:4px}
+button{font:inherit;border:0;border-radius:14px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.primary{width:100%;min-height:68px;font-size:24px;font-weight:700;background:var(--accent);color:#fff}
+.primary:disabled{opacity:.6}
+.link{background:none;color:var(--accent);font-size:18px;padding:6px 0;text-decoration:underline}
+.msg{border-radius:12px;padding:12px 14px;font-weight:700}
+.msg.ok{background:var(--ok-soft);color:var(--ok-ink)}
+.msg.err{background:var(--err-soft);color:var(--err)}
+ul{list-style:none;margin:0;padding:0}
+li{padding:10px 0;border-top:1px solid var(--line)}
+li:first-child{border-top:0}
+.bp{font-size:22px;font-weight:700}
+.high{color:var(--err)}
+.sub{color:var(--muted);font-size:17px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>血壓紀錄</h1>
+
+  <form class="card" id="form" novalidate>
+    <div class="field">
+      <label for="sys">收縮壓（上面的數字）</label>
+      <div class="row"><input id="sys" inputmode="numeric" pattern="[0-9]*" autocomplete="off"><span class="unit">mmHg</span></div>
+    </div>
+    <div class="field">
+      <label for="dia">舒張壓（下面的數字）</label>
+      <div class="row"><input id="dia" inputmode="numeric" pattern="[0-9]*" autocomplete="off"><span class="unit">mmHg</span></div>
+    </div>
+    <div class="field">
+      <label for="pulse">心跳</label>
+      <div class="row"><input id="pulse" inputmode="numeric" pattern="[0-9]*" autocomplete="off"><span class="unit">次/分</span></div>
+    </div>
+    <div class="field">
+      <label for="note">備註（可不填）</label>
+      <textarea id="note" maxlength="200"></textarea>
+    </div>
+    <div class="field">
+      <div id="timeText" class="hint">時間：現在</div>
+      <button type="button" class="link" id="timeBtn">改時間（補登用）</button>
+      <div id="timeBox" hidden>
+        <label for="time">量血壓的時間</label>
+        <input id="time" type="datetime-local">
+      </div>
+    </div>
+  </form>
+
+  <div id="msg" class="msg" role="status" hidden></div>
+  <button class="primary" id="submit" type="submit" form="form">送出</button>
+
+  <section class="card">
+    <h2>最近紀錄</h2>
+    <ul id="recent"><li class="sub">讀取中…</li></ul>
+  </section>
+</main>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var fields = [
+  { id: "sys", label: "收縮壓（上）", min: 50, max: 260 },
+  { id: "dia", label: "舒張壓（下）", min: 30, max: 200 },
+  { id: "pulse", label: "心跳", min: 30, max: 220 }
+];
+
+function showMsg(text, ok) {
+  var m = $("msg");
+  m.textContent = text;
+  m.className = "msg " + (ok ? "ok" : "err");
+  m.hidden = false;
+}
+
+function check() {
+  for (var i = 0; i < fields.length; i++) {
+    var f = fields[i], el = $(f.id), v = el.value.trim();
+    el.removeAttribute("aria-invalid");
+    var n = Number(v);
+    var bad = v === "" ? "請填寫" + f.label
+      : (!/^\d+$/.test(v) || n < f.min || n > f.max) ? f.label + "的數字好像不對，請再確認一次" : "";
+    if (bad) {
+      el.setAttribute("aria-invalid", "true");
+      el.focus();
+      showMsg(bad, false);
+      return false;
+    }
+  }
+  return true;
+}
+
+function pad(n) { return (n < 10 ? "0" : "") + n; }
+function nowLocal() {
+  var d = new Date();
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+}
+
+$("timeBtn").onclick = function () {
+  $("timeBox").hidden = false;
+  $("timeBtn").hidden = true;
+  $("timeText").hidden = true;
+  if (!$("time").value) $("time").value = nowLocal();
+};
+
+function renderRecent(list) {
+  var ul = $("recent");
+  ul.innerHTML = "";
+  if (!list || !list.length) { ul.innerHTML = '<li class="sub">還沒有紀錄</li>'; return; }
+  list.forEach(function (r) {
+    var li = document.createElement("li");
+    var bp = document.createElement("div");
+    bp.className = "bp" + (Number(r.sys) >= 140 ? " high" : "");
+    bp.textContent = r.sys + " / " + r.dia + "　心跳 " + r.pulse;
+    var sub = document.createElement("div");
+    sub.className = "sub";
+    sub.textContent = r.time + (r.note ? "　" + r.note : "");
+    li.appendChild(bp); li.appendChild(sub);
+    ul.appendChild(li);
+  });
+}
+
+function loadRecent() {
+  google.script.run
+    .withSuccessHandler(renderRecent)
+    .withFailureHandler(function () { $("recent").innerHTML = '<li class="sub">最近紀錄讀不到</li>'; })
+    .getRecentRecords();
+}
+
+$("form").onsubmit = function (e) {
+  e.preventDefault();
+  $("msg").hidden = true;
+  if (!check()) return;
+  var btn = $("submit");
+  btn.disabled = true;
+  btn.textContent = "送出中…";
+  var data = {
+    sys: $("sys").value.trim(),
+    dia: $("dia").value.trim(),
+    pulse: $("pulse").value.trim(),
+    note: $("note").value.trim(),
+    time: $("timeBox").hidden ? "" : $("time").value
+  };
+  google.script.run
+    .withSuccessHandler(function (res) {
+      btn.disabled = false;
+      btn.textContent = "送出";
+      if (res && res.sent) showMsg("✅ 已儲存，也傳到 LINE 了", true);
+      else showMsg("已儲存，但 LINE 沒有傳出去，請告訴家人檢查", false);
+      ["sys", "dia", "pulse", "note"].forEach(function (id) { $(id).value = ""; });
+      $("timeBox").hidden = true; $("timeBtn").hidden = false; $("timeText").hidden = false; $("time").value = "";
+      loadRecent();
+    })
+    .withFailureHandler(function (err) {
+      btn.disabled = false;
+      btn.textContent = "送出";
+      showMsg("沒有存成功：" + (err && err.message ? err.message : "請檢查網路後再按一次"), false);
+    })
+    .saveRecord(data);
+};
+
+loadRecent();
+</script>
+</body>
+</html>
