@@ -182,6 +182,10 @@ const Core = (() => {
     return { counted: ids, has, zero, none };
   };
 
+  // 開啟時詢問用：最後一筆紀錄的時間（沒有紀錄是 null）
+  const lastEntryTime = entries => entries.length ? Math.max(...entries.map(e => +e.t || 0)) : null;
+  const timeStr = d => `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+
   const dateStr = d => `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}`;
 
   // 字體大小：整個版面一起縮放（按鈕、間距也跟著變），存在手機上，清空盤點不會重設
@@ -203,6 +207,6 @@ const Core = (() => {
   };
 
   return { CATALOG, PRODUCTS, byId, UNITS, STORAGE_KEY, FONT_KEY, FONT_SCALES, fontScale, search, totals, boxTotals, innerLabel, parts, isCounted, sanitizeQty, step, formatTotals, formatEntry,
-    validate, preview, previewBoxes, addEntry, removeEntry, countedIds, summarize, dateStr, loadState };
+    validate, preview, previewBoxes, addEntry, removeEntry, countedIds, summarize, dateStr, loadState, lastEntryTime, timeStr };
 })();
 if (typeof module !== "undefined") module.exports = Core;

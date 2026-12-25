@@ -329,3 +329,15 @@ describe("格式與暫存", () => {
     assert.equal(s.entries.length, 1);
   });
 });
+
+describe("開啟時詢問用的時間", () => {
+  test("沒有紀錄時是 null", () => assert.equal(Core.lastEntryTime([]), null));
+  test("取最後一筆的時間（不管順序）", () => {
+    assert.equal(Core.lastEntryTime([{ t: 5 }, { t: 30 }, { t: 12 }]), 30);
+  });
+  test("時間沒記到時當作 0", () => assert.equal(Core.lastEntryTime([{}]), 0));
+  test("顯示成 月/日 時:分", () => {
+    assert.equal(Core.timeStr(new Date(2026, 11, 24, 15, 5)), "12/24 15:05");
+    assert.equal(Core.timeStr(new Date(2026, 0, 3, 9, 30)), "1/3 9:30");
+  });
+});

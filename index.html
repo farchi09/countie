@@ -115,6 +115,15 @@ button{font:inherit;cursor:pointer;border-radius:12px;border:2px solid var(--lin
 @container app (max-width:302px){.tot{grid-template-columns:repeat(2,minmax(0,1fr))}.tot.odd .pt:first-child{grid-column:1/-1}}
 @container app (max-width:308px){.qty{grid-template-columns:minmax(44px,auto) 48px minmax(44px,1fr) 48px;gap:6px}.card{padding:14px}}
 @container app (max-width:228px){.qty{grid-template-columns:48px minmax(40px,1fr) 48px}.qty .u{grid-column:1/-1;flex-direction:row;align-items:baseline;gap:8px}.card{padding:12px}.mode button{font-size:17px;padding:8px 4px}h1{font-size:26px}}
+/* 開啟時詢問：新的盤點還是繼續上次的（蓋住整個畫面，選好才能用） */
+.ask{position:fixed;inset:0;z-index:20;background:rgba(21,36,42,.55);display:flex;align-items:center;justify-content:center;
+  padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));overflow:auto}
+.ask .card{zoom:var(--zoom,1);width:100%;max-width:480px;gap:12px}
+.ask h2{font-size:26px;line-height:1.3}
+.ask p{margin:0;font-size:20px}
+.ask .btns{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.ask .btns button{font-size:22px;font-weight:700;min-height:64px}
+.ask .danger{background:var(--minus);border-color:var(--minus);color:var(--card);box-shadow:inset 0 -4px 0 rgba(0,0,0,.18)}
 </style>
 </head>
 <body>
@@ -172,6 +181,25 @@ button{font:inherit;cursor:pointer;border-radius:12px;border:2px solid var(--lin
     <button id="reset">清空，開始新的盤點</button>
   </section>
 </main>
+<div class="ask" id="ask" hidden>
+  <section class="card" id="askStart" role="dialog" aria-modal="true" aria-labelledby="askStartT" aria-describedby="askStartD">
+    <h2 id="askStartT">上次的盤點紀錄還在</h2>
+    <p id="askStartD"></p>
+    <p>這次要：</p>
+    <div class="btns">
+      <button class="primary" id="askNew">開始新的盤點</button>
+      <button id="askKeep">繼續上次的盤點</button>
+    </div>
+  </section>
+  <section class="card" id="askSure" role="dialog" aria-modal="true" aria-labelledby="askSureT" aria-describedby="askSureD" hidden>
+    <h2 id="askSureT">確定要清空上次的紀錄嗎？</h2>
+    <p id="askSureD"></p>
+    <div class="btns">
+      <button class="danger" id="askClear">確定清空，重新開始</button>
+      <button id="askBack">不要清空，回上一步</button>
+    </div>
+  </section>
+</div>
 <div class="bar"><button class="primary" id="addBtn" hidden>加入</button><button class="primary" id="done">完成，產生摘要圖</button></div>
 
 <script>
@@ -359,6 +387,10 @@ const Core = (() => {
     return { counted: ids, has, zero, none };
   };
 
+  // 開啟時詢問用：最後一筆紀錄的時間（沒有紀錄是 null）
+  const lastEntryTime = entries => entries.length ? Math.max(...entries.map(e => +e.t || 0)) : null;
+  const timeStr = d => `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+
   const dateStr = d => `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}`;
 
   // 字體大小：整個版面一起縮放（按鈕、間距也跟著變），存在手機上，清空盤點不會重設
@@ -380,7 +412,7 @@ const Core = (() => {
   };
 
   return { CATALOG, PRODUCTS, byId, UNITS, STORAGE_KEY, FONT_KEY, FONT_SCALES, fontScale, search, totals, boxTotals, innerLabel, parts, isCounted, sanitizeQty, step, formatTotals, formatEntry,
-    validate, preview, previewBoxes, addEntry, removeEntry, countedIds, summarize, dateStr, loadState };
+    validate, preview, previewBoxes, addEntry, removeEntry, countedIds, summarize, dateStr, loadState, lastEntryTime, timeStr };
 })();
 if (typeof module !== "undefined") module.exports = Core;
 </script>
@@ -683,7 +715,32 @@ if (typeof module !== "undefined") module.exports = Core;
     dropSummary(); backToPick(); renderRows(); window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
-  renderList(); renderRows();
+  /* ---------- 開啟時詢問：新的盤點還是繼續上次的 ----------
+   * 上次盤點完常常直接關掉，紀錄沒清空，下次就新舊混在一起。
+   * 所以每次打開（或重新整理）時，只要還有上次的紀錄，就先問；選新的盤點要再確認一次才清空。 */
+  const blockPage = on => { document.querySelector("main").inert = on; document.querySelector(".bar").inert = on; };
+  function askStep(sure) {
+    $("askStart").hidden = sure; $("askSure").hidden = !sure;
+    $(sure ? "askBack" : "askNew").focus();
+  }
+  function closeAsk() { $("ask").hidden = true; blockPage(false); }
+  function openAsk() {
+    const n = Core.countedIds(S.entries).length;
+    if (!n) return;
+    const t = Core.lastEntryTime(S.entries);
+    $("askStartD").textContent = `共 ${n} 項商品${t ? `，最後一筆是 ${Core.timeStr(new Date(t))}` : ""}。`;
+    $("askSureD").textContent = `上次的 ${n} 項商品紀錄會全部刪掉，刪了就找不回來。`;
+    $("ask").hidden = false; blockPage(true); askStep(false);
+  }
+  $("askKeep").addEventListener("click", closeAsk);
+  $("askNew").addEventListener("click", () => askStep(true));
+  $("askBack").addEventListener("click", () => askStep(false));
+  $("askClear").addEventListener("click", () => {
+    S.entries = []; save(); resetLabel();
+    dropSummary(); backToPick(); renderRows(); closeAsk(); window.scrollTo({ top: 0 });
+  });
+
+  renderList(); renderRows(); openAsk();
 })();
 </script>
 

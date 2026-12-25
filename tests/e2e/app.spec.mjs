@@ -17,6 +17,8 @@ const add = page => page.locator("#addBtn").tap();
 const row = (page, name) => page.locator("#rows .row", { hasText: name });
 const innerBtn = (page, i) => page.locator(`#inner button[data-inner="${i}"]`);
 const signIn = page => page.fill("#who", "王阿姨");
+// 打開時有上次的紀錄會先問；選「繼續上次的盤點」
+const keep = async page => { await page.locator("#askKeep").tap(); await expect(page.locator("#ask")).toBeHidden(); };
 const record = async (page, name, qty, mode = "add") => {
   await pick(page, name);
   if (mode === "sub") await page.locator("#mSub").tap();
@@ -60,6 +62,7 @@ test.describe("停產商品", () => {
       entries: [{ id: 1, pid: 3, sign: 1, q: { 盒: 5 }, t: 0 }, { id: 2, pid: 20, sign: 1, q: { 箱: 2, 盒: 5 }, t: 0 }],
     })));
     await page.reload();
+    await keep(page);
     await expect(page.locator("#rows .row")).toHaveCount(1);
     await expect(row(page, "淨食番茄").locator(".row-head")).toContainText("2 箱　5 盒　0 袋");
     await expect(page.locator("#rows")).not.toContainText("金剛密碼");
@@ -443,6 +446,7 @@ test.describe("清空與暫存", () => {
     await signIn(page);
     await record(page, "淨食番茄", { 箱: "2", 盒: "5", 裡面: "盒" });
     await page.reload();
+    await keep(page);
     await expect(page.locator("#who")).toHaveValue("王阿姨");
     await expect(row(page, "淨食番茄").locator(".row-head")).toContainText("2 箱（盒裝）　5 盒　0 袋");
   });
@@ -569,6 +573,7 @@ test.describe("這幾箱裡面是袋裝還是盒裝", () => {
       who: "王阿姨", entries: [{ id: 1, pid: 20, sign: 1, q: { 箱: 2 }, t: 0 }],
     })));
     await page.reload();
+    await keep(page);
     await record(page, "淨食番茄", { 箱: "1", 裡面: "盒" });
     await expect(row(page, "淨食番茄").locator(".row-head")).toContainText("1 箱（盒裝）　2 箱　0 盒　0 袋");
   });
@@ -777,5 +782,97 @@ test.describe("每筆紀錄的文字", () => {
       const lines = await nw.evaluate(el => { const g = document.createRange(); g.selectNodeContents(el); return new Set([...g.getClientRects()].map(r => Math.round(r.top))).size; });
       expect(lines).toBe(1);
     }
+  });
+});
+
+test.describe("打開時先問：新的盤點還是繼續", () => {
+  const prev = async page => {
+    await signIn(page);
+    await record(page, "淨食番茄", { 箱: "2", 盒: "5", 裡面: "盒" });
+    await record(page, "藻一杯", { 盒: "3" });
+    await page.reload();
+  };
+  test("沒有上次的紀錄：不問，直接可以用", async ({ page }) => {
+    await expect(page.locator("#ask")).toBeHidden();
+    await page.reload();
+    await expect(page.locator("#ask")).toBeHidden();
+    await pick(page, "淨食番茄");
+  });
+  test("有上次的紀錄：打開就問，說有幾項、最後一筆時間，後面的畫面按不到", async ({ page }) => {
+    await prev(page);
+    await expect(page.locator("#askStart")).toBeVisible();
+    await expect(page.locator("#askStartT")).toHaveText("上次的盤點紀錄還在");
+    await expect(page.locator("#askStartD")).toHaveText(/^共 2 項商品，最後一筆是 \d{1,2}\/\d{1,2} \d{1,2}:\d{2}。$/);
+    await expect(page.locator("#askNew")).toHaveText("開始新的盤點");
+    await expect(page.locator("#askKeep")).toHaveText("繼續上次的盤點");
+    await expect(page.locator("#askSure")).toBeHidden();
+    expect(await page.evaluate(() => document.querySelector("main").inert && document.querySelector(".bar").inert)).toBe(true);
+    await expect(page.locator("#askNew")).toBeFocused();
+  });
+  test("繼續上次的盤點：紀錄都還在，可以接著加", async ({ page }) => {
+    await prev(page);
+    await keep(page);
+    await expect(page.locator("#rows .row")).toHaveCount(2);
+    await expect(row(page, "淨食番茄").locator(".row-head")).toContainText("2 箱（盒裝）　5 盒　0 袋");
+    await expect(page.locator("#who")).toHaveValue("王阿姨");
+    await record(page, "薑一壺", { 盒: "1" });
+    await expect(page.locator("#rows .row")).toHaveCount(3);
+  });
+  test("選新的盤點：先再問一次，還沒清空", async ({ page }) => {
+    await prev(page);
+    await page.locator("#askNew").tap();
+    await expect(page.locator("#askStart")).toBeHidden();
+    await expect(page.locator("#askSureT")).toHaveText("確定要清空上次的紀錄嗎？");
+    await expect(page.locator("#askSureD")).toHaveText("上次的 2 項商品紀錄會全部刪掉，刪了就找不回來。");
+    await expect(page.locator("#askClear")).toHaveText("確定清空，重新開始");
+    await expect(page.locator("#askBack")).toHaveText("不要清空，回上一步");
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("mei-inventory-v2")).entries.length);
+    expect(saved).toBe(2);
+  });
+  test("不要清空，回上一步：回到第一個問題，選繼續紀錄都還在", async ({ page }) => {
+    await prev(page);
+    await page.locator("#askNew").tap();
+    await page.locator("#askBack").tap();
+    await expect(page.locator("#askStart")).toBeVisible();
+    await expect(page.locator("#askSure")).toBeHidden();
+    await keep(page);
+    await expect(page.locator("#rows .row")).toHaveCount(2);
+  });
+  test("確定清空：上次的紀錄刪掉，名字留著，重新整理也不會再問", async ({ page }) => {
+    await prev(page);
+    await page.locator("#askNew").tap();
+    await page.locator("#askClear").tap();
+    await expect(page.locator("#ask")).toBeHidden();
+    await expect(page.locator("#rows")).toContainText("還沒有資料");
+    await expect(page.locator("#plist .tag")).toHaveCount(0);
+    await expect(page.locator("#who")).toHaveValue("王阿姨");
+    expect(await page.evaluate(() => document.querySelector("main").inert)).toBe(false);
+    await page.reload();
+    await expect(page.locator("#ask")).toBeHidden();
+    await expect(page.locator("#rows")).toContainText("還沒有資料");
+  });
+  test("清空後新的盤點只有新的紀錄", async ({ page }) => {
+    await prev(page);
+    await page.locator("#askNew").tap();
+    await page.locator("#askClear").tap();
+    await record(page, "薑一壺", { 盒: "1" });
+    await expect(page.locator("#rows .row")).toHaveCount(1);
+    await page.locator("#done").tap();
+    await expect(page.locator("#summaryImg")).toHaveAttribute("alt", "盤點摘要圖：薑一壺 0 箱　1 盒　0 袋");
+  });
+  test("只剩停產商品的舊紀錄：不用問", async ({ page }) => {
+    await page.evaluate(() => localStorage.setItem("mei-inventory-v2", JSON.stringify({
+      who: "王阿姨", entries: [{ id: 1, pid: 3, sign: 1, q: { 盒: 5 }, t: 0 }],
+    })));
+    await page.reload();
+    await expect(page.locator("#ask")).toBeHidden();
+  });
+  test("手機寬度不會左右捲動，按鈕都看得到", async ({ page }) => {
+    await prev(page);
+    await page.locator("#askNew").tap();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    await expect(page.locator("#askClear")).toBeInViewport();
+    await expect(page.locator("#askBack")).toBeInViewport();
   });
 });

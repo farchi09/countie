@@ -296,5 +296,30 @@
     dropSummary(); backToPick(); renderRows(); window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
-  renderList(); renderRows();
+  /* ---------- 開啟時詢問：新的盤點還是繼續上次的 ----------
+   * 上次盤點完常常直接關掉，紀錄沒清空，下次就新舊混在一起。
+   * 所以每次打開（或重新整理）時，只要還有上次的紀錄，就先問；選新的盤點要再確認一次才清空。 */
+  const blockPage = on => { document.querySelector("main").inert = on; document.querySelector(".bar").inert = on; };
+  function askStep(sure) {
+    $("askStart").hidden = sure; $("askSure").hidden = !sure;
+    $(sure ? "askBack" : "askNew").focus();
+  }
+  function closeAsk() { $("ask").hidden = true; blockPage(false); }
+  function openAsk() {
+    const n = Core.countedIds(S.entries).length;
+    if (!n) return;
+    const t = Core.lastEntryTime(S.entries);
+    $("askStartD").textContent = `共 ${n} 項商品${t ? `，最後一筆是 ${Core.timeStr(new Date(t))}` : ""}。`;
+    $("askSureD").textContent = `上次的 ${n} 項商品紀錄會全部刪掉，刪了就找不回來。`;
+    $("ask").hidden = false; blockPage(true); askStep(false);
+  }
+  $("askKeep").addEventListener("click", closeAsk);
+  $("askNew").addEventListener("click", () => askStep(true));
+  $("askBack").addEventListener("click", () => askStep(false));
+  $("askClear").addEventListener("click", () => {
+    S.entries = []; save(); resetLabel();
+    dropSummary(); backToPick(); renderRows(); closeAsk(); window.scrollTo({ top: 0 });
+  });
+
+  renderList(); renderRows(); openAsk();
 })();

@@ -110,6 +110,15 @@ button{font:inherit;cursor:pointer;border-radius:12px;border:2px solid var(--lin
 @container app (max-width:302px){.tot{grid-template-columns:repeat(2,minmax(0,1fr))}.tot.odd .pt:first-child{grid-column:1/-1}}
 @container app (max-width:308px){.qty{grid-template-columns:minmax(44px,auto) 48px minmax(44px,1fr) 48px;gap:6px}.card{padding:14px}}
 @container app (max-width:228px){.qty{grid-template-columns:48px minmax(40px,1fr) 48px}.qty .u{grid-column:1/-1;flex-direction:row;align-items:baseline;gap:8px}.card{padding:12px}.mode button{font-size:17px;padding:8px 4px}h1{font-size:26px}}
+/* 開啟時詢問：新的盤點還是繼續上次的（蓋住整個畫面，選好才能用） */
+.ask{position:fixed;inset:0;z-index:20;background:rgba(21,36,42,.55);display:flex;align-items:center;justify-content:center;
+  padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));overflow:auto}
+.ask .card{zoom:var(--zoom,1);width:100%;max-width:480px;gap:12px}
+.ask h2{font-size:26px;line-height:1.3}
+.ask p{margin:0;font-size:20px}
+.ask .btns{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.ask .btns button{font-size:22px;font-weight:700;min-height:64px}
+.ask .danger{background:var(--minus);border-color:var(--minus);color:var(--card);box-shadow:inset 0 -4px 0 rgba(0,0,0,.18)}
 </style>
 
 <main>
@@ -165,6 +174,25 @@ button{font:inherit;cursor:pointer;border-radius:12px;border:2px solid var(--lin
     <button id="reset">清空，開始新的盤點</button>
   </section>
 </main>
+<div class="ask" id="ask" hidden>
+  <section class="card" id="askStart" role="dialog" aria-modal="true" aria-labelledby="askStartT" aria-describedby="askStartD">
+    <h2 id="askStartT">上次的盤點紀錄還在</h2>
+    <p id="askStartD"></p>
+    <p>這次要：</p>
+    <div class="btns">
+      <button class="primary" id="askNew">開始新的盤點</button>
+      <button id="askKeep">繼續上次的盤點</button>
+    </div>
+  </section>
+  <section class="card" id="askSure" role="dialog" aria-modal="true" aria-labelledby="askSureT" aria-describedby="askSureD" hidden>
+    <h2 id="askSureT">確定要清空上次的紀錄嗎？</h2>
+    <p id="askSureD"></p>
+    <div class="btns">
+      <button class="danger" id="askClear">確定清空，重新開始</button>
+      <button id="askBack">不要清空，回上一步</button>
+    </div>
+  </section>
+</div>
 <div class="bar"><button class="primary" id="addBtn" hidden>加入</button><button class="primary" id="done">完成，產生摘要圖</button></div>
 
 <!-- SCRIPTS -->
